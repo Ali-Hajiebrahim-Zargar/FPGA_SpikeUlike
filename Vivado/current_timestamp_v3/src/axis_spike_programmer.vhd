@@ -212,7 +212,7 @@ ARCHITECTURE RTL OF AXIS_SPIKE_PROGRAMMER IS
 
     SIGNAL CHIP_CLK_R                  : STD_LOGIC := '0';
     SIGNAL CHIP_DATA_R                 : STD_LOGIC := '0';
-    SIGNAL CHIP_LATCH_R                : STD_LOGIC := '0';
+    SIGNAL CHIP_LATCH_R                : STD_LOGIC := '1';
 
     SIGNAL CHIP_Q_META_R               : STD_LOGIC := '0';
     SIGNAL CHIP_Q_SYNC_R               : STD_LOGIC := '0';
@@ -465,7 +465,7 @@ BEGIN
 
                 CHIP_CLK_R         <= '0';
                 CHIP_DATA_R        <= '0';
-                CHIP_LATCH_R       <= '0';
+                CHIP_LATCH_R       <= '1';
 
             ELSE
 
@@ -485,7 +485,7 @@ BEGIN
 
                     CHIP_CLK_R      <= '0';
                     CHIP_DATA_R     <= '0';
-                    CHIP_LATCH_R    <= '0';
+                    CHIP_LATCH_R    <= '1';
 
                     PAYLOAD_COUNT_R <= 0;
                     BIT_INDEX_R     <= 0;
@@ -501,7 +501,7 @@ BEGIN
                             BUSY_R        <= '0';
                             CHIP_CLK_R    <= '0';
                             CHIP_DATA_R   <= '0';
-                            CHIP_LATCH_R  <= '0';
+                            CHIP_LATCH_R  <= '1';
 
                             IF S_AXIS_TVALID = '1' THEN
 
@@ -566,7 +566,7 @@ BEGIN
 
                             BUSY_R          <= '1';
 
-                            CHIP_LATCH_R    <= '0';
+                            CHIP_LATCH_R    <= '1';
                             CHIP_CLK_R      <= '0';
                             CHIP_DATA_R     <= '0';
 
@@ -586,7 +586,7 @@ BEGIN
                         WHEN ST_SHIFT_LOW =>
 
                             BUSY_R        <= '1';
-                            CHIP_LATCH_R  <= '0';
+                            CHIP_LATCH_R  <= '1';
                             CHIP_CLK_R    <= '0';
 
                             TX_BIT_V := '0';
@@ -626,7 +626,7 @@ BEGIN
                         WHEN ST_SHIFT_HIGH =>
 
                             BUSY_R        <= '1';
-                            CHIP_LATCH_R  <= '0';
+                            CHIP_LATCH_R  <= '1';
                             CHIP_CLK_R    <= '1';
 
                             IF DIV_COUNT_R >= SERIAL_DIV_HALF_R - 1 THEN
@@ -660,7 +660,6 @@ BEGIN
                         WHEN ST_CHECK_RESULT =>
 
                             BUSY_R        <= '1';
-                            CHIP_LATCH_R  <= '0';
                             CHIP_CLK_R    <= '0';
                             CHIP_DATA_R   <= '0';
 
@@ -672,22 +671,22 @@ BEGIN
                                 ERROR_R   <= '1';
                             END IF;
 
-                            -- All serial clocks have completed. Latch even on
+                            -- All serial clocks have completed. Assert active-low latch even on
                             -- marker mismatch, preserving the previous policy.
                             -- Overflow and abort do not start a latch pulse.
-                            CHIP_LATCH_R  <= '1';
+                            CHIP_LATCH_R  <= '0';
                             LATCH_COUNT_R <= 0;
                             STATE_R       <= ST_LATCH_PULSE;
 
                         WHEN ST_LATCH_PULSE =>
 
                             BUSY_R        <= '1';
-                            CHIP_LATCH_R  <= '1';
+                            CHIP_LATCH_R  <= '0';
                             CHIP_CLK_R    <= '0';
                             CHIP_DATA_R   <= '0';
 
                             IF LATCH_COUNT_R = C_LATCH_CYCLES - 1 THEN
-                                CHIP_LATCH_R  <= '0';
+                                CHIP_LATCH_R  <= '1';
                                 LATCH_COUNT_R <= 0;
                                 BUSY_R        <= '0';
                                 DONE_R        <= '1';
@@ -699,7 +698,7 @@ BEGIN
                         WHEN ST_DONE =>
 
                             BUSY_R        <= '0';
-                            CHIP_LATCH_R  <= '0';
+                            CHIP_LATCH_R  <= '1';
                             CHIP_CLK_R    <= '0';
                             CHIP_DATA_R   <= '0';
 
@@ -709,7 +708,7 @@ BEGIN
 
                             STATE_R       <= ST_IDLE;
                             BUSY_R        <= '0';
-                            CHIP_LATCH_R  <= '0';
+                            CHIP_LATCH_R  <= '1';
                             CHIP_CLK_R    <= '0';
                             CHIP_DATA_R   <= '0';
 

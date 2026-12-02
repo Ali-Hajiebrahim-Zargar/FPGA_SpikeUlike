@@ -99,7 +99,7 @@ begin
                 report "Too many serial clock pulses"
                 severity failure;
 
-            assert chip_enable = '1' and chip_latch = '0'
+            assert chip_enable = '1' and chip_latch = '1'
                 report "Invalid CHIP_ENABLE or CHIP_LATCH during shifting"
                 severity failure;
 
@@ -145,10 +145,10 @@ begin
         assert chip_enable = '1'
             report "CHIP_ENABLE must always be high" severity failure;
         if resetn = '0' then
-            assert chip_latch = '0'
-                report "LATCH must be low during reset" severity failure;
+            assert chip_latch = '1'
+                report "LATCH must be high during reset" severity failure;
         end if;
-        if chip_latch = '1' then
+        if chip_latch = '0' then
             assert chip_clk = '0' and chip_data = '0' and s_ready = '0'
                 report "Serial activity or input ready during latch pulse" severity failure;
         end if;
@@ -156,7 +156,7 @@ begin
 
     latch_monitor : process
     begin
-        wait until rising_edge(chip_latch);
+        wait until falling_edge(chip_latch);
         assert clock_count = C_TOTAL_CLOCKS
             report "LATCH asserted before final serial clock" severity failure;
         latch_count <= latch_count + 1;
@@ -195,12 +195,12 @@ begin
     begin
 
         wait for 100 ns;
-        assert chip_latch = '0' and chip_enable = '1'
+        assert chip_latch = '1' and chip_enable = '1'
             report "Unexpected reset pin levels" severity failure;
         wait until falling_edge(clk);
         resetn <= '1';
         wait for 100 ns;
-        assert chip_latch = '0' and chip_enable = '1'
+        assert chip_latch = '1' and chip_enable = '1'
             report "Unexpected idle pin levels" severity failure;
 
         -- Send 422 payload bytes with a deterministic pattern.
@@ -211,16 +211,16 @@ begin
             );
         end loop;
 
-        -- The latch must rise only after the final serial bit.
-        wait until rising_edge(chip_latch);
-        latch_start := now;
+        -- The latch must fall only after the final serial bit.
         wait until falling_edge(chip_latch);
+        latch_start := now;
+        wait until rising_edge(chip_latch);
         assert now - latch_start = 1 ms
             report "LATCH pulse width mismatch: " & time'image(now - latch_start)
             severity failure;
 
         wait for 200 ns;
-        assert chip_latch = '0' and chip_enable = '1' and s_ready = '1'
+        assert chip_latch = '1' and chip_enable = '1' and s_ready = '1'
             report "Unexpected post-program idle levels" severity failure;
 
         assert clock_count = C_TOTAL_CLOCKS
@@ -241,10 +241,10 @@ begin
         end loop;
         wait for 20 us;
         assert clock_count = C_TOTAL_CLOCKS and latch_count = 1
-            and chip_latch = '0' and chip_enable = '1' and s_ready = '1'
+            and chip_latch = '1' and chip_enable = '1' and s_ready = '1'
             report "Overflow caused unexpected programming or latch" severity failure;
 
-        report "TB_PASS_SPIKE_3371: 422 bytes, 3379 clocks, C5 readback, ENABLE high, LATCH 1 ms, overflow rejected"
+        report "TB_PASS_SPIKE_3371: 422 bytes, 3379 clocks, C5 readback, ENABLE high, LATCH active-low 1 ms, overflow rejected"
             severity note;
 
         finished <= '1';
