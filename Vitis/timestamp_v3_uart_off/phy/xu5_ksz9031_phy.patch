@@ -1,0 +1,163 @@
+--- xemacpsif_physpeed.c
++++ xemacpsif_physpeed_XU5_KSZ9031.c
+@@ -125,6 +125,7 @@
+ #define PHY_MARVELL_IDENTIFIER				0x0141
+ #define PHY_TI_IDENTIFIER					0x2000
+ #define PHY_ADI_IDENTIFIER				0x0283
++#define PHY_MICREL_IDENTIFIER				0x0022
+ #define PHY_REALTEK_IDENTIFIER				0x001c
+ #define PHY_XILINX_PCS_PMA_ID1			0x0174
+ #define PHY_XILINX_PCS_PMA_ID2			0x0C00
+@@ -214,8 +215,9 @@
+ 		if ((phy_reg != PHY_MARVELL_IDENTIFIER) &&
+ 		    (phy_reg != PHY_TI_IDENTIFIER) &&
+ 		    (phy_reg != PHY_REALTEK_IDENTIFIER) &&
+-		    (phy_reg != PHY_ADI_IDENTIFIER)) {
+-			xil_printf("WARNING: Not a Marvell or TI or Realtek or Xilinx PCS PMA Ethernet PHY or ADI Ethernet PHY. Please verify the initialization sequence\r\n");
++		    (phy_reg != PHY_ADI_IDENTIFIER) &&
++		    (phy_reg != PHY_MICREL_IDENTIFIER)) {
++			xil_printf("WARNING: Not a Marvell or TI or Realtek or Xilinx PCS PMA Ethernet PHY or ADI or Micrel Ethernet PHY. Please verify the initialization sequence\r\n");
+ 		}
+ 	}
+ }
+@@ -974,6 +976,124 @@
+ 	return XST_SUCCESS;
+ }
+ 
++
++/*
++ * Mercury XU5 GEM0 / KSZ9031RNX, PHY address 3.
++ * Board skew values: Enclustra Mercury XU5 User Manual, table 31;
++ * MMD sequence and speed status: Enclustra GigabitEthernetAppNote,
++ * code/RGMII/LWIPModifications/xemacpsif_physpeed.c.
++ * Reset before writing skew values; no reset after applying them.
++ */
++static u32_t xu5_ksz9031_mmd_select(XEmacPs *mac, u32_t addr, u16_t reg)
++{
++	if (XEmacPs_PhyWrite(mac, addr, 0x0D, 0x0002) != XST_SUCCESS ||
++	    XEmacPs_PhyWrite(mac, addr, 0x0E, reg) != XST_SUCCESS ||
++	    XEmacPs_PhyWrite(mac, addr, 0x0D, 0x4002) != XST_SUCCESS)
++		return XST_FAILURE;
++
++	return XST_SUCCESS;
++}
++
++static u32_t xu5_ksz9031_skew(XEmacPs *mac, u32_t addr, u16_t reg,
++			     u16_t mask, u16_t value)
++{
++	u16_t old_value, readback;
++
++	if (xu5_ksz9031_mmd_select(mac, addr, reg) != XST_SUCCESS ||
++	    XEmacPs_PhyRead(mac, addr, 0x0E, &old_value) != XST_SUCCESS)
++		return XST_FAILURE;
++
++	/* Preserve reserved bits. The MMD data access is non-incrementing. */
++	value = (u16_t)((old_value & (u16_t)~mask) | (value & mask));
++	if (XEmacPs_PhyWrite(mac, addr, 0x0E, value) != XST_SUCCESS ||
++	    xu5_ksz9031_mmd_select(mac, addr, reg) != XST_SUCCESS ||
++	    XEmacPs_PhyRead(mac, addr, 0x0E, &readback) != XST_SUCCESS ||
++	    (readback & mask) != (value & mask))
++		return XST_FAILURE;
++
++	return XST_SUCCESS;
++}
++
++static u32_t get_XU5_KSZ9031_phy_speed(XEmacPs *mac, u32_t addr)
++{
++	u16_t id2, control, status, speed;
++	u32_t i;
++
++	if (mac->Config.BaseAddress != XPAR_XEMACPS_0_BASEADDR ||
++	    addr != 3U ||
++	    XEmacPs_PhyRead(mac, addr, PHY_IDENTIFIER_2_REG, &id2) != XST_SUCCESS ||
++	    (id2 & 0xFFF0U) != 0x1620U)
++		return XST_FAILURE;
++
++	xil_printf("Detected Micrel KSZ9031 PHY at address %d\r\n", addr);
++
++	/* Complete any software reset before setting the board-specific pads. */
++	if (XEmacPs_PhyRead(mac, addr, IEEE_CONTROL_REG_OFFSET, &control) != XST_SUCCESS ||
++	    XEmacPs_PhyWrite(mac, addr, IEEE_CONTROL_REG_OFFSET,
++	                     control | IEEE_CTRL_RESET_MASK) != XST_SUCCESS)
++		return XST_FAILURE;
++
++	for (i = 0; i < 5U; ++i) {
++		sleep(1);
++		if (XEmacPs_PhyRead(mac, addr, IEEE_CONTROL_REG_OFFSET, &control) != XST_SUCCESS)
++			return XST_FAILURE;
++		if (!(control & IEEE_CTRL_RESET_MASK))
++			break;
++	}
++	if (i == 5U)
++		return XST_FAILURE;
++
++	xil_printf("Set PHY Delays on Addr %d\r\n", addr);
++	if (xu5_ksz9031_skew(mac, addr, 0x04, 0x00FF, 0x0077) != XST_SUCCESS ||
++	    xu5_ksz9031_skew(mac, addr, 0x05, 0xFFFF, 0x7777) != XST_SUCCESS ||
++	    xu5_ksz9031_skew(mac, addr, 0x06, 0xFFFF, 0x7777) != XST_SUCCESS ||
++	    xu5_ksz9031_skew(mac, addr, 0x08, 0x03FF, 0x03CF) != XST_SUCCESS) {
++		xil_printf("XU5 KSZ9031 skew readback failed\r\n");
++		return XST_FAILURE;
++	}
++	xil_printf("XU5 KSZ9031 skew readback OK\r\n");
++
++	if (XEmacPs_PhyRead(mac, addr, IEEE_AUTONEGO_ADVERTISE_REG, &control) != XST_SUCCESS ||
++	    XEmacPs_PhyWrite(mac, addr, IEEE_AUTONEGO_ADVERTISE_REG,
++	                     control | IEEE_ASYMMETRIC_PAUSE_MASK | IEEE_PAUSE_MASK |
++	                     ADVERTISE_100 | ADVERTISE_10) != XST_SUCCESS ||
++	    XEmacPs_PhyRead(mac, addr, IEEE_1000_ADVERTISE_REG_OFFSET, &control) != XST_SUCCESS ||
++	    XEmacPs_PhyWrite(mac, addr, IEEE_1000_ADVERTISE_REG_OFFSET,
++	                     control | ADVERTISE_1000) != XST_SUCCESS ||
++	    XEmacPs_PhyRead(mac, addr, IEEE_CONTROL_REG_OFFSET, &control) != XST_SUCCESS ||
++	    XEmacPs_PhyWrite(mac, addr, IEEE_CONTROL_REG_OFFSET,
++	                     (control & IEEE_CTRL_ISOLATE_DISABLE) |
++	                     IEEE_CTRL_AUTONEGOTIATE_ENABLE |
++	                     IEEE_STAT_AUTONEGOTIATE_RESTART) != XST_SUCCESS)
++		return XST_FAILURE;
++
++	/* BMSR link bit is latch-low: read twice. Bound the negotiation wait. */
++	for (i = 0; i < 30U; ++i) {
++		if (XEmacPs_PhyRead(mac, addr, IEEE_STATUS_REG_OFFSET, &status) != XST_SUCCESS ||
++		    XEmacPs_PhyRead(mac, addr, IEEE_STATUS_REG_OFFSET, &status) != XST_SUCCESS)
++			return XST_FAILURE;
++		if ((status & (IEEE_STAT_AUTONEGOTIATE_COMPLETE | 0x0004U)) ==
++		    (IEEE_STAT_AUTONEGOTIATE_COMPLETE | 0x0004U))
++			break;
++		sleep(1);
++	}
++	if (i == 30U) {
++		xil_printf("XU5 KSZ9031 autonegotiation timeout\r\n");
++		return XST_FAILURE;
++	}
++
++	if (XEmacPs_PhyRead(mac, addr, 0x1F, &speed) != XST_SUCCESS)
++		return XST_FAILURE;
++
++	/* KSZ9031 PHY Control register speed indication, not Marvell status. */
++	switch (speed & 0x0070U) {
++	case 0x0040U: return 1000U;
++	case 0x0020U: return 100U;
++	case 0x0010U: return 10U;
++	default: return XST_FAILURE;
++	}
++}
++
+ static u32_t get_IEEE_phy_speed(XEmacPs *xemacpsp, u32_t phy_addr)
+ {
+ 	u16_t phy_identity;
+@@ -984,9 +1104,12 @@
+ 	PhyType = xemacpsp->Config.PhyType;
+ #endif
+ 
+-	XEmacPs_PhyRead(xemacpsp, phy_addr, PHY_IDENTIFIER_1_REG,
+-					&phy_identity);
+-	if (phy_identity == PHY_TI_IDENTIFIER) {
++	if (XEmacPs_PhyRead(xemacpsp, phy_addr, PHY_IDENTIFIER_1_REG,
++					&phy_identity) != XST_SUCCESS)
++		return XST_FAILURE;
++	if (phy_identity == PHY_MICREL_IDENTIFIER) {
++		RetStatus = get_XU5_KSZ9031_phy_speed(xemacpsp, phy_addr);
++	} else if (phy_identity == PHY_TI_IDENTIFIER) {
+ 		if (!strcmp(PhyType, "sgmii")) {
+ 			RetStatus = get_TI_phy_speed_sgmii(xemacpsp, phy_addr);
+ 		} else {

@@ -1,5 +1,8 @@
 # Mercury XU5 / Mercury+ PE1 — Native C++/Qt real-time TC/TM GUI
 
+> **December 2026 update:** see [current system architecture](../../docs/v3-architecture.md) and [build validation](../../docs/2026-12-03-build-validation.md). A Windows Qt6/MinGW build and protocol test were completed earlier in the project; the local Windows portable build is distinct from the collaborator hardware-api branch. Latest FPGA/PHY candidate hardware testing is still pending. The original README below describes the initial C++ port and its earlier validation limits; the ADC3 behavioral overlay is historical for V3 physical ADC3.
+
+
 A **source-code C++17 port** of the Python `mercury_xu5_realtime_gui_v4.py` workflow, targeting **Windows x64** and Mercury XU5/PE1's bare-metal FPGA Ethernet application (`192.168.1.50:5001`). It does **not** change `BOOT.BIN`, the firmware, FPGA bitstream, hardware configuration, or wire protocol.
 
 **Validation status**: the standard-library C++ protocol/capture core was built and tested on Linux with GCC; **the Qt6 GUI has not been compiled or hardware-tested in the author's environment because Qt developer libraries are unavailable there**. Build and validate the complete application on your Windows machine before using it as a replacement for the established Python GUI.
