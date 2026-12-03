@@ -157,6 +157,9 @@ ARCHITECTURE RTL OF AXIS_SPIKE_PROGRAMMER IS
                                                         C_MAX_PAYLOAD_BITS + 8
                                                     );
 
+    -- One millisecond at the actual input clock (100000 cycles at 100 MHz).
+    CONSTANT C_LATCH_CYCLES           : POSITIVE := G_INPUT_CLK_HZ / 1000;
+
     CONSTANT C_REG_CONTROL             : STD_LOGIC_VECTOR(3 DOWNTO 0) := "0000";
     CONSTANT C_REG_STATUS              : STD_LOGIC_VECTOR(3 DOWNTO 0) := "0001";
     CONSTANT C_REG_SERIAL_DIV_HALF     : STD_LOGIC_VECTOR(3 DOWNTO 0) := "0010";
@@ -173,6 +176,7 @@ ARCHITECTURE RTL OF AXIS_SPIKE_PROGRAMMER IS
         ST_SHIFT_LOW,
         ST_SHIFT_HIGH,
         ST_CHECK_RESULT,
+        ST_LATCH_PULSE,
         ST_DONE
     );
 
@@ -186,6 +190,8 @@ ARCHITECTURE RTL OF AXIS_SPIKE_PROGRAMMER IS
     SIGNAL BIT_INDEX_R                 : NATURAL RANGE 0 TO C_MAX_SHIFT_BITS := 0;
     SIGNAL TOTAL_SHIFT_BITS_R          : NATURAL RANGE 0 TO C_MAX_SHIFT_BITS := 0;
     SIGNAL DIV_COUNT_R                 : NATURAL RANGE 0 TO G_MAX_SERIAL_DIV_HALF := 0;
+
+    SIGNAL LATCH_COUNT_R               : NATURAL RANGE 0 TO C_LATCH_CYCLES - 1 := 0;
 
     SIGNAL READBACK_SHIFT_R            : STD_LOGIC_VECTOR(7 DOWNTO 0) := (OTHERS => '0');
     SIGNAL READBACK_VALID_R            : STD_LOGIC := '0';
@@ -204,7 +210,6 @@ ARCHITECTURE RTL OF AXIS_SPIKE_PROGRAMMER IS
     SIGNAL CLEAR_STATUS_PULSE_R        : STD_LOGIC := '0';
     SIGNAL ABORT_PULSE_R               : STD_LOGIC := '0';
 
-    SIGNAL CHIP_ENABLE_R               : STD_LOGIC := '1';
     SIGNAL CHIP_CLK_R                  : STD_LOGIC := '0';
     SIGNAL CHIP_DATA_R                 : STD_LOGIC := '0';
     SIGNAL CHIP_LATCH_R                : STD_LOGIC := '1';
@@ -228,6 +233,10 @@ ARCHITECTURE RTL OF AXIS_SPIKE_PROGRAMMER IS
 
 BEGIN
 
+    ASSERT G_INPUT_CLK_HZ >= 1000 AND G_INPUT_CLK_HZ MOD 1000 = 0
+        REPORT "Input clock must support an integer number of cycles per millisecond"
+        SEVERITY FAILURE;
+
     S_AXIS_TREADY <= '1' WHEN MODULE_ENABLE_R = '1' AND
                               (STATE_R = ST_IDLE OR STATE_R = ST_LOAD_PAYLOAD)
                      ELSE '0';
@@ -242,7 +251,8 @@ BEGIN
     S_AXI_RRESP   <= "00";
     S_AXI_RVALID  <= S_AXI_RVALID_R;
 
-    CHIP_ENABLE_O <= CHIP_ENABLE_R;
+    -- Physical chip enable is held high independently of AXI module enable.
+    CHIP_ENABLE_O <= '1';
     CHIP_CLK_O    <= CHIP_CLK_R;
     CHIP_DATA_O   <= CHIP_DATA_R;
     CHIP_LATCH_O  <= CHIP_LATCH_R;
@@ -442,6 +452,7 @@ BEGIN
                 BIT_INDEX_R        <= 0;
                 TOTAL_SHIFT_BITS_R <= 0;
                 DIV_COUNT_R        <= 0;
+                LATCH_COUNT_R      <= 0;
 
                 READBACK_SHIFT_R   <= (OTHERS => '0');
                 READBACK_VALID_R   <= '0';
@@ -452,7 +463,6 @@ BEGIN
                 ERROR_R            <= '0';
                 PAYLOAD_OVERFLOW_R <= '0';
 
-                CHIP_ENABLE_R      <= '1';
                 CHIP_CLK_R         <= '0';
                 CHIP_DATA_R        <= '0';
                 CHIP_LATCH_R       <= '1';
@@ -473,7 +483,6 @@ BEGIN
                     STATE_R         <= ST_IDLE;
                     BUSY_R          <= '0';
 
-                    CHIP_ENABLE_R   <= '1';
                     CHIP_CLK_R      <= '0';
                     CHIP_DATA_R     <= '0';
                     CHIP_LATCH_R    <= '1';
@@ -481,6 +490,7 @@ BEGIN
                     PAYLOAD_COUNT_R <= 0;
                     BIT_INDEX_R     <= 0;
                     DIV_COUNT_R     <= 0;
+                    LATCH_COUNT_R   <= 0;
 
                 ELSE
 
@@ -489,7 +499,6 @@ BEGIN
                         WHEN ST_IDLE =>
 
                             BUSY_R        <= '0';
-                            CHIP_ENABLE_R <= '1';
                             CHIP_CLK_R    <= '0';
                             CHIP_DATA_R   <= '0';
                             CHIP_LATCH_R  <= '1';
@@ -557,8 +566,7 @@ BEGIN
 
                             BUSY_R          <= '1';
 
-                            CHIP_ENABLE_R   <= '0';
-                            CHIP_LATCH_R    <= '0';
+                            CHIP_LATCH_R    <= '1';
                             CHIP_CLK_R      <= '0';
                             CHIP_DATA_R     <= '0';
 
@@ -578,8 +586,7 @@ BEGIN
                         WHEN ST_SHIFT_LOW =>
 
                             BUSY_R        <= '1';
-                            CHIP_ENABLE_R <= '0';
-                            CHIP_LATCH_R  <= '0';
+                            CHIP_LATCH_R  <= '1';
                             CHIP_CLK_R    <= '0';
 
                             TX_BIT_V := '0';
@@ -619,8 +626,7 @@ BEGIN
                         WHEN ST_SHIFT_HIGH =>
 
                             BUSY_R        <= '1';
-                            CHIP_ENABLE_R <= '0';
-                            CHIP_LATCH_R  <= '0';
+                            CHIP_LATCH_R  <= '1';
                             CHIP_CLK_R    <= '1';
 
                             IF DIV_COUNT_R >= SERIAL_DIV_HALF_R - 1 THEN
@@ -654,12 +660,8 @@ BEGIN
                         WHEN ST_CHECK_RESULT =>
 
                             BUSY_R        <= '1';
-                            CHIP_ENABLE_R <= '0';
-                            CHIP_LATCH_R  <= '0';
                             CHIP_CLK_R    <= '0';
                             CHIP_DATA_R   <= '0';
-
-                            DONE_R <= '1';
 
                             IF READBACK_SHIFT_R = MARKER_BYTE_R THEN
                                 SUCCESS_R <= '1';
@@ -669,12 +671,33 @@ BEGIN
                                 ERROR_R   <= '1';
                             END IF;
 
-                            STATE_R <= ST_DONE;
+                            -- All serial clocks have completed. Assert active-low latch even on
+                            -- marker mismatch, preserving the previous policy.
+                            -- Overflow and abort do not start a latch pulse.
+                            CHIP_LATCH_R  <= '0';
+                            LATCH_COUNT_R <= 0;
+                            STATE_R       <= ST_LATCH_PULSE;
+
+                        WHEN ST_LATCH_PULSE =>
+
+                            BUSY_R        <= '1';
+                            CHIP_LATCH_R  <= '0';
+                            CHIP_CLK_R    <= '0';
+                            CHIP_DATA_R   <= '0';
+
+                            IF LATCH_COUNT_R = C_LATCH_CYCLES - 1 THEN
+                                CHIP_LATCH_R  <= '1';
+                                LATCH_COUNT_R <= 0;
+                                BUSY_R        <= '0';
+                                DONE_R        <= '1';
+                                STATE_R       <= ST_IDLE;
+                            ELSE
+                                LATCH_COUNT_R <= LATCH_COUNT_R + 1;
+                            END IF;
 
                         WHEN ST_DONE =>
 
                             BUSY_R        <= '0';
-                            CHIP_ENABLE_R <= '1';
                             CHIP_LATCH_R  <= '1';
                             CHIP_CLK_R    <= '0';
                             CHIP_DATA_R   <= '0';
@@ -685,7 +708,6 @@ BEGIN
 
                             STATE_R       <= ST_IDLE;
                             BUSY_R        <= '0';
-                            CHIP_ENABLE_R <= '1';
                             CHIP_LATCH_R  <= '1';
                             CHIP_CLK_R    <= '0';
                             CHIP_DATA_R   <= '0';

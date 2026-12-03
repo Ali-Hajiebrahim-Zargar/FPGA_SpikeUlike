@@ -267,6 +267,9 @@ proc create_root_design { parentCell } {
   set SPIKE_CHIP_DATA [ create_bd_port -dir O SPIKE_CHIP_DATA ]
   set SPIKE_CHIP_LATCH [ create_bd_port -dir O SPIKE_CHIP_LATCH ]
   set SPIKE_CHIP_ENABLE [ create_bd_port -dir O SPIKE_CHIP_ENABLE ]
+  set en_aer [ create_bd_port -dir O en_aer ]
+  set en_taxel [ create_bd_port -dir O en_taxel ]
+  set power_up_bias_gen [ create_bd_port -dir O power_up_bias_gen ]
   set SPIKE_SUCCESS_LED [ create_bd_port -dir O SPIKE_SUCCESS_LED ]
   set SPIKE_CHIP_Q [ create_bd_port -dir I SPIKE_CHIP_Q ]
   set DAC1_SYNC_N [ create_bd_port -dir O DAC1_SYNC_N ]
@@ -633,6 +636,9 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
     CONFIG.CONST_VAL {1} \
     CONFIG.CONST_WIDTH {1} \
   ] $cmd_tready_const
+  # Independent constant-high outputs for external SpikeUlike enables.
+  set spike_en_const [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 spike_en_const ]
+  set_property -dict [list CONFIG.CONST_VAL {1} CONFIG.CONST_WIDTH {1}] $spike_en_const
 
 
   # Create instance: axis_spike_programmer_0, and set properties
@@ -1038,6 +1044,7 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_ports SPIKE_CHIP_DATA]
   connect_bd_net -net axis_spike_programmer_0_CHIP_ENABLE_O  [get_bd_pins axis_spike_programmer_0/CHIP_ENABLE_O] \
   [get_bd_ports SPIKE_CHIP_ENABLE]
+  connect_bd_net -net spike_en_const_dout [get_bd_pins spike_en_const/dout] [get_bd_ports en_aer] [get_bd_ports en_taxel] [get_bd_ports power_up_bias_gen]
   connect_bd_net -net axis_spike_programmer_0_CHIP_LATCH_O  [get_bd_pins axis_spike_programmer_0/CHIP_LATCH_O] \
   [get_bd_ports SPIKE_CHIP_LATCH]
   connect_bd_net -net axis_spike_programmer_0_SUCCESS_LED_O  [get_bd_pins axis_spike_programmer_0/SUCCESS_LED_O] \

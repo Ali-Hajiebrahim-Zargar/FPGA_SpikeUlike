@@ -1,4 +1,26 @@
-# FPGA SpikeUlike - Mercury XU5 / PE1 Ethernet Control and Telemetry
+# FPGA SpikeUlike — Mercury XU5 / PE1 Ethernet control and telemetry
+
+## Current December 2026 Timestamp V3 candidate
+
+**Start here for the latest branch, not the historical October snapshot below.** Vivado/Vitis 2025.1, 3371-bit Spike programmer, 1 ms active-low LATCH, constant ENABLE and three external enables (AF10/AG10/W10), four DAC8568 and four physical AD7266 paths, HPU Aux PAER, 32-bit 1 us TM, KSZ9031 Enclustra PHY delay correction, UART-off and C++/Qt6 GUI.
+
+- [Complete system architecture, modules, protocols, AXI addresses, and pin maps](docs/v3-architecture.md)
+- [Build/reproduction guide](docs/v3-rebuild.md)
+- [December 3 validation, artifact hashes, development history, hardware acceptance](docs/2026-12-03-build-validation.md)
+- [Exact Ethernet PHY patch and installation procedure](Vitis/timestamp_v3_uart_off/phy/README.md)
+- [Current Vivado sources](Vivado/current_timestamp_v3/README.md)
+- [Current Vitis source](Vitis/timestamp_v3_uart_off/README.md)
+- [Native Qt6 GUI](GUI/cpp_qt6_realtime_v1/README.md)
+- [Windows Ethernet setup](docs/windows-ethernet-setup.md)
+
+**Status:** synthesis, implementation, selected physical pin mapping/constant connectivity, specified timing, bitstream, XSA, compatible FSBL/app and Bootgen completed on the developer's Windows machine. Latest BOOT.BIN SHA256 D995DC34C3BEE532BA69987549D999A0B0BB501B33B26A98530557F67413A89D, local only. Latest SD deployment and physical tests remain pending. The PHY source patch is included; its runtime success is unverified. No new binaries are uploaded with this documentation update. Preserve known-good historical boot. Draft PR #6, not merged into main.
+
+---
+
+# Historical October / early November snapshot (reference only)
+
+**All values, pin maps, build paths and validation claims below refer to the historical design, unless explicitly identified as V3.** In particular, do NOT use the 1024-bit packet, old pin map, falling-ENABLE trigger, 16-bit TM or ADC3 model as instructions for the December image. The current docs above supersede them.
+
 
 This repository is a source snapshot of the current FPGA + Vitis + Python GUI system used on an **Enclustra Mercury XU5 (ME-XU5-5EV-2I-D12E)** mounted on a **Mercury+ PE1** carrier.
 

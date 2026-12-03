@@ -9,3 +9,7 @@ set_property -dict {PACKAGE_PIN Y9 IOSTANDARD LVCMOS18} [get_ports SPIKE_CHIP_EN
 set_property -dict {PACKAGE_PIN L7 IOSTANDARD LVCMOS18} [get_ports SPIKE_CHIP_Q]
 set_property -dict {PACKAGE_PIN P9 IOSTANDARD LVCMOS18} [get_ports SPIKE_SUCCESS_LED]
 
+# Constant-high external control outputs (Enclustra IOB, 1.8 V).
+set_property -dict {PACKAGE_PIN AF10 IOSTANDARD LVCMOS18} [get_ports en_aer]
+set_property -dict {PACKAGE_PIN AG10 IOSTANDARD LVCMOS18} [get_ports en_taxel]
+set_property -dict {PACKAGE_PIN W10 IOSTANDARD LVCMOS18} [get_ports power_up_bias_gen]

@@ -29,6 +29,7 @@ architecture sim of tb_axis_spike_programmer is
 
     signal clock_count   : natural := 0;
     signal finished      : std_logic := '0';
+    signal latch_count   : natural := 0;
 
 begin
 
@@ -37,7 +38,7 @@ begin
     dut : entity work.AXIS_SPIKE_PROGRAMMER
         generic map (
             G_CHIP_BITS_DEFAULT => C_CHIP_BITS,
-            G_SERIAL_CLK_HZ     => 10000000
+            G_SERIAL_CLK_HZ     => 1000000
         )
         port map (
             ACLK          => clk,
@@ -98,7 +99,7 @@ begin
                 report "Too many serial clock pulses"
                 severity failure;
 
-            assert chip_enable = '0' and chip_latch = '0'
+            assert chip_enable = '1' and chip_latch = '1'
                 report "Invalid CHIP_ENABLE or CHIP_LATCH during shifting"
                 severity failure;
 
@@ -136,7 +137,33 @@ begin
         end if;
     end process;
 
+    -- Check the physical enable in all states, including reset, and prohibit
+    -- shifting or accepting a new programming packet during the latch pulse.
+    pin_monitor : process
+    begin
+        wait until falling_edge(clk);
+        assert chip_enable = '1'
+            report "CHIP_ENABLE must always be high" severity failure;
+        if resetn = '0' then
+            assert chip_latch = '1'
+                report "LATCH must be high during reset" severity failure;
+        end if;
+        if chip_latch = '0' then
+            assert chip_clk = '0' and chip_data = '0' and s_ready = '0'
+                report "Serial activity or input ready during latch pulse" severity failure;
+        end if;
+    end process;
+
+    latch_monitor : process
+    begin
+        wait until falling_edge(chip_latch);
+        assert clock_count = C_TOTAL_CLOCKS
+            report "LATCH asserted before final serial clock" severity failure;
+        latch_count <= latch_count + 1;
+    end process;
+
     stimulus : process
+        variable latch_start : time;
 
         procedure push_byte(
             constant value : in std_logic_vector(7 downto 0);
@@ -167,8 +194,14 @@ begin
 
     begin
 
+        wait for 100 ns;
+        assert chip_latch = '1' and chip_enable = '1'
+            report "Unexpected reset pin levels" severity failure;
         wait until falling_edge(clk);
         resetn <= '1';
+        wait for 100 ns;
+        assert chip_latch = '1' and chip_enable = '1'
+            report "Unexpected idle pin levels" severity failure;
 
         -- Send 422 payload bytes with a deterministic pattern.
         for i in 0 to C_PAYLOAD_BYTES-1 loop
@@ -178,11 +211,17 @@ begin
             );
         end loop;
 
-        -- Wait for programming cycle to start and finish.
-        wait until chip_latch = '0';
-        wait until chip_latch = '1';
+        -- The latch must fall only after the final serial bit.
+        wait until falling_edge(chip_latch);
+        latch_start := now;
+        wait until rising_edge(chip_latch);
+        assert now - latch_start = 1 ms
+            report "LATCH pulse width mismatch: " & time'image(now - latch_start)
+            severity failure;
 
         wait for 200 ns;
+        assert chip_latch = '1' and chip_enable = '1' and s_ready = '1'
+            report "Unexpected post-program idle levels" severity failure;
 
         assert clock_count = C_TOTAL_CLOCKS
             report "Serial clock count mismatch. Actual=" &
@@ -193,7 +232,19 @@ begin
             report "Marker readback verification failed"
             severity failure;
 
-        report "TB_PASS_SPIKE_3371: 422 bytes, 3379 clocks, serial data and readback OK"
+        assert latch_count = 1
+            report "Expected exactly one latch pulse" severity failure;
+
+        -- Overflow must not shift or assert LATCH.
+        for i in 0 to 1024 loop
+            push_byte(x"00", i = 1024);
+        end loop;
+        wait for 20 us;
+        assert clock_count = C_TOTAL_CLOCKS and latch_count = 1
+            and chip_latch = '1' and chip_enable = '1' and s_ready = '1'
+            report "Overflow caused unexpected programming or latch" severity failure;
+
+        report "TB_PASS_SPIKE_3371: 422 bytes, 3379 clocks, C5 readback, ENABLE high, LATCH active-low 1 ms, overflow rejected"
             severity note;
 
         finished <= '1';
@@ -203,7 +254,7 @@ begin
 
     watchdog : process
     begin
-        wait for 1 ms;
+        wait for 6 ms;
 
         assert finished = '1'
             report "SPIKE TESTBENCH TIMEOUT"
