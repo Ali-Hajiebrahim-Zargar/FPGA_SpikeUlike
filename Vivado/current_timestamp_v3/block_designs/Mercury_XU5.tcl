@@ -1044,7 +1044,8 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_ports SPIKE_CHIP_DATA]
   connect_bd_net -net axis_spike_programmer_0_CHIP_ENABLE_O  [get_bd_pins axis_spike_programmer_0/CHIP_ENABLE_O] \
   [get_bd_ports SPIKE_CHIP_ENABLE]
-  connect_bd_net -net spike_en_const_dout [get_bd_pins spike_en_const/dout] [get_bd_ports en_aer] [get_bd_ports en_taxel] [get_bd_ports power_up_bias_gen]
+  connect_bd_net -net spike_en_const_dout [get_bd_pins spike_en_const/dout] [get_bd_ports en_aer] [get_bd_ports en_taxel]
+  connect_bd_net [get_bd_pins axis_spike_programmer_0/POWER_UP_BIAS_GEN_O] [get_bd_ports power_up_bias_gen]
   connect_bd_net -net axis_spike_programmer_0_CHIP_LATCH_O  [get_bd_pins axis_spike_programmer_0/CHIP_LATCH_O] \
   [get_bd_ports SPIKE_CHIP_LATCH]
   connect_bd_net -net axis_spike_programmer_0_SUCCESS_LED_O  [get_bd_pins axis_spike_programmer_0/SUCCESS_LED_O] \

@@ -26,6 +26,11 @@ architecture sim of tb_axis_spike_programmer is
     signal chip_latch    : std_logic;
     signal chip_q        : std_logic := '0';
     signal success_led   : std_logic;
+    signal bias_power    : std_logic;
+    signal program_status: std_logic_vector(31 downto 0);
+    signal program_count : std_logic_vector(31 downto 0);
+    signal q_model       : std_logic := '0';
+    signal force_bad_q   : std_logic := '1';
 
     signal clock_count   : natural := 0;
     signal finished      : std_logic := '0';
@@ -34,6 +39,7 @@ architecture sim of tb_axis_spike_programmer is
 begin
 
     clk <= not clk after 5 ns;
+    chip_q <= '0' when force_bad_q = '1' else q_model;
 
     dut : entity work.AXIS_SPIKE_PROGRAMMER
         generic map (
@@ -80,6 +86,9 @@ begin
             CHIP_LATCH_O  => chip_latch,
             CHIP_Q_I      => chip_q,
 
+            POWER_UP_BIAS_GEN_O => bias_power,
+            PROGRAM_STATUS_O => program_status,
+            PROGRAM_COUNT_O => program_count,
             SUCCESS_LED_O => success_led
         );
 
@@ -95,9 +104,7 @@ begin
     begin
         if rising_edge(chip_clk) then
 
-            assert idx < C_TOTAL_CLOCKS
-                report "Too many serial clock pulses"
-                severity failure;
+            if idx = C_TOTAL_CLOCKS then idx := 0; end if;
 
             assert chip_enable = '1' and chip_latch = '1'
                 report "Invalid CHIP_ENABLE or CHIP_LATCH during shifting"
@@ -126,7 +133,7 @@ begin
                 severity failure;
 
             -- Model the chip as a 3371-bit shift register.
-            chip_q <= shift_reg(C_CHIP_BITS-1);
+            q_model <= shift_reg(C_CHIP_BITS-1);
 
             shift_reg := shift_reg(C_CHIP_BITS-2 downto 0)
                          & chip_data;
@@ -203,6 +210,24 @@ begin
         assert chip_latch = '1' and chip_enable = '1'
             report "Unexpected idle pin levels" severity failure;
 
+        assert bias_power = '0' report "Bias must start low" severity failure;
+        push_byte(x"00", true);
+        wait for 1 us;
+        assert bias_power = '0' and clock_count = 0 and latch_count = 0
+            report "Short packet accepted" severity failure;
+
+        -- A complete latch with bad marker must not power the bias generator.
+        for i in 0 to C_PAYLOAD_BYTES-1 loop
+            push_byte(std_logic_vector(to_unsigned(i mod 256, 8)), i = C_PAYLOAD_BYTES-1);
+        end loop;
+        wait until falling_edge(chip_latch);
+        assert bias_power = '0' severity failure;
+        wait until rising_edge(chip_latch);
+        wait for 200 ns;
+        assert bias_power = '0' and success_led = '0' and program_count = x"00000001"
+            report "Failed marker enabled bias or count incorrect" severity failure;
+        force_bad_q <= '0';
+
         -- Send 422 payload bytes with a deterministic pattern.
         for i in 0 to C_PAYLOAD_BYTES-1 loop
             push_byte(
@@ -214,6 +239,7 @@ begin
         -- The latch must fall only after the final serial bit.
         wait until falling_edge(chip_latch);
         latch_start := now;
+        assert bias_power = '0' report "Bias enabled before latch end" severity failure;
         wait until rising_edge(chip_latch);
         assert now - latch_start = 1 ms
             report "LATCH pulse width mismatch: " & time'image(now - latch_start)
@@ -232,19 +258,24 @@ begin
             report "Marker readback verification failed"
             severity failure;
 
-        assert latch_count = 1
-            report "Expected exactly one latch pulse" severity failure;
+        assert latch_count = 2 and bias_power = '1' and program_count = x"00000002"
+            report "Expected two completed pulses and sticky bias" severity failure;
+        resetn <= '0';
+        wait for 100 ns;
+        assert bias_power = '1' and program_count = x"00000002" severity failure;
+        resetn <= '1';
+        wait for 100 ns;
 
         -- Overflow must not shift or assert LATCH.
         for i in 0 to 1024 loop
             push_byte(x"00", i = 1024);
         end loop;
         wait for 20 us;
-        assert clock_count = C_TOTAL_CLOCKS and latch_count = 1
+        assert clock_count = C_TOTAL_CLOCKS and latch_count = 2 and bias_power = '1'
             and chip_latch = '1' and chip_enable = '1' and s_ready = '1'
             report "Overflow caused unexpected programming or latch" severity failure;
 
-        report "TB_PASS_SPIKE_3371: 422 bytes, 3379 clocks, C5 readback, ENABLE high, LATCH active-low 1 ms, overflow rejected"
+        report "TB_PASS_SPIKE_3371: short and overflow rejected, failed marker leaves bias off, C5 enables bias after 1 ms, reset preserves bias"
             severity note;
 
         finished <= '1';
@@ -254,7 +285,7 @@ begin
 
     watchdog : process
     begin
-        wait for 6 ms;
+        wait for 12 ms;
 
         assert finished = '1'
             report "SPIKE TESTBENCH TIMEOUT"

@@ -54,6 +54,9 @@ ENTITY AXIS_SPIKE_PROGRAMMER IS
         CHIP_LATCH_O            : OUT STD_LOGIC;
         CHIP_Q_I                : IN  STD_LOGIC;
 
+        POWER_UP_BIAS_GEN_O     : OUT STD_LOGIC;
+        PROGRAM_STATUS_O        : OUT STD_LOGIC_VECTOR(31 DOWNTO 0);
+        PROGRAM_COUNT_O         : OUT STD_LOGIC_VECTOR(31 DOWNTO 0);
         SUCCESS_LED_O           : OUT STD_LOGIC
     );
 
@@ -214,6 +217,12 @@ ARCHITECTURE RTL OF AXIS_SPIKE_PROGRAMMER IS
     SIGNAL CHIP_DATA_R                 : STD_LOGIC := '0';
     SIGNAL CHIP_LATCH_R                : STD_LOGIC := '1';
 
+    -- These registers persist through AXI reset; PL configuration initializes them.
+    SIGNAL BIAS_POWER_UP_R : STD_LOGIC := '0';
+    SIGNAL FIRST_COMPLETE_R : STD_LOGIC := '0';
+    SIGNAL LATCH_MARKER_OK_R : STD_LOGIC := '0';
+    SIGNAL PROGRAM_COUNT_R : UNSIGNED(31 DOWNTO 0) := (OTHERS => '0');
+
     SIGNAL CHIP_Q_META_R               : STD_LOGIC := '0';
     SIGNAL CHIP_Q_SYNC_R               : STD_LOGIC := '0';
 
@@ -258,6 +267,11 @@ BEGIN
     CHIP_LATCH_O  <= CHIP_LATCH_R;
 
     SUCCESS_LED_O <= SUCCESS_R;
+    POWER_UP_BIAS_GEN_O <= BIAS_POWER_UP_R;
+    PROGRAM_COUNT_O <= STD_LOGIC_VECTOR(PROGRAM_COUNT_R);
+    PROGRAM_STATUS_O <= X"00" & READBACK_SHIFT_R & "000000" &
+        '1' & CHIP_LATCH_R & FIRST_COMPLETE_R & BIAS_POWER_UP_R &
+        READBACK_VALID_R & PAYLOAD_OVERFLOW_R & ERROR_R & SUCCESS_R & DONE_R & BUSY_R;
 
     PROCESS(ACLK)
         VARIABLE READ_DATA_V   : STD_LOGIC_VECTOR(31 DOWNTO 0);
@@ -574,14 +588,22 @@ BEGIN
                             MIN_SHIFT_A_V   := 8 + PAYLOAD_BITS_V;
                             MIN_SHIFT_B_V   := CHIP_BITS_R + 8;
 
-                            TOTAL_SHIFT_BITS_R <= MIN_SHIFT_B_V;
+                            -- A partial or oversized configuration must not be latched.
+                            IF PAYLOAD_COUNT_R /= (CHIP_BITS_R + 7) / 8 THEN
+                                ERROR_R <= '1';
+                                DONE_R <= '1';
+                                TOTAL_SHIFT_BITS_R <= 0;
+                                STATE_R <= ST_DONE;
+                            ELSE
+                                TOTAL_SHIFT_BITS_R <= MIN_SHIFT_B_V;
 
                             BIT_INDEX_R        <= 0;
                             DIV_COUNT_R        <= 0;
                             READBACK_SHIFT_R   <= (OTHERS => '0');
                             READBACK_VALID_R   <= '0';
 
-                            STATE_R            <= ST_SHIFT_LOW;
+                                STATE_R <= ST_SHIFT_LOW;
+                            END IF;
 
                         WHEN ST_SHIFT_LOW =>
 
@@ -663,10 +685,13 @@ BEGIN
                             CHIP_CLK_R    <= '0';
                             CHIP_DATA_R   <= '0';
 
-                            IF READBACK_SHIFT_R = MARKER_BYTE_R THEN
+                            IF READBACK_VALID_R = '1' AND READBACK_SHIFT_R = MARKER_BYTE_R
+                                AND CLEAR_STATUS_PULSE_R = '0' THEN
+                                LATCH_MARKER_OK_R <= '1';
                                 SUCCESS_R <= '1';
                                 ERROR_R   <= '0';
                             ELSE
+                                LATCH_MARKER_OK_R <= '0';
                                 SUCCESS_R <= '0';
                                 ERROR_R   <= '1';
                             END IF;
@@ -686,6 +711,11 @@ BEGIN
                             CHIP_DATA_R   <= '0';
 
                             IF LATCH_COUNT_R = C_LATCH_CYCLES - 1 THEN
+                                FIRST_COMPLETE_R <= '1';
+                                PROGRAM_COUNT_R <= PROGRAM_COUNT_R + 1;
+                                IF LATCH_MARKER_OK_R = '1' THEN
+                                    BIAS_POWER_UP_R <= '1';
+                                END IF;
                                 CHIP_LATCH_R  <= '1';
                                 LATCH_COUNT_R <= 0;
                                 BUSY_R        <= '0';
