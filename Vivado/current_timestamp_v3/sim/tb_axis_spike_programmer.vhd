@@ -147,10 +147,15 @@ begin
     -- Check the physical enable in all states, including reset, and prohibit
     -- shifting or accepting a new programming packet during the latch pulse.
     pin_monitor : process
+        variable bias_seen_high : boolean := false;
     begin
         wait until falling_edge(clk);
         assert chip_enable = '1'
             report "CHIP_ENABLE must always be high" severity failure;
+        if bias_seen_high then
+            assert bias_power = '1' report "Sticky bias dropped" severity failure;
+        end if;
+        if bias_power = '1' then bias_seen_high := true; end if;
         if resetn = '0' then
             assert chip_latch = '1'
                 report "LATCH must be high during reset" severity failure;
@@ -266,16 +271,28 @@ begin
         resetn <= '1';
         wait for 100 ns;
 
+        -- A subsequent failed programming attempt must not turn bias off.
+        force_bad_q <= '1';
+        for i in 0 to C_PAYLOAD_BYTES-1 loop
+            push_byte(std_logic_vector(to_unsigned(i mod 256, 8)), i = C_PAYLOAD_BYTES-1);
+        end loop;
+        wait until falling_edge(chip_latch);
+        assert bias_power = '1' severity failure;
+        wait until rising_edge(chip_latch);
+        wait for 200 ns;
+        assert bias_power = '1' and success_led = '0' and program_count = x"00000003"
+            report "Later bad marker changed bias state" severity failure;
+
         -- Overflow must not shift or assert LATCH.
         for i in 0 to 1024 loop
             push_byte(x"00", i = 1024);
         end loop;
         wait for 20 us;
-        assert clock_count = C_TOTAL_CLOCKS and latch_count = 2 and bias_power = '1'
+        assert clock_count = C_TOTAL_CLOCKS and latch_count = 3 and bias_power = '1'
             and chip_latch = '1' and chip_enable = '1' and s_ready = '1'
             report "Overflow caused unexpected programming or latch" severity failure;
 
-        report "TB_PASS_SPIKE_3371: short and overflow rejected, failed marker leaves bias off, C5 enables bias after 1 ms, reset preserves bias"
+        report "TB_PASS_SPIKE_3371: short and overflow rejected, failed marker leaves bias off, C5 enables bias after 1 ms, reset and later bad marker preserve bias"
             severity note;
 
         finished <= '1';
@@ -285,7 +302,7 @@ begin
 
     watchdog : process
     begin
-        wait for 12 ms;
+        wait for 17 ms;
 
         assert finished = '1'
             report "SPIKE TESTBENCH TIMEOUT"
