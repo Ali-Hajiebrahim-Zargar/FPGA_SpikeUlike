@@ -406,6 +406,9 @@ class MercuryGui : public QMainWindow {
     QCheckBox* autoPoll_{};
     QSpinBox* autoPollMs_{};
     QLabel* hpuStatus_{};
+    std::array<QLabel*,19> dbgLevels_{};
+    std::array<QLabel*,32> dacLevels_{};
+    QLabel* programMonitor_{};
     TraceWidget* hpuHistogram_{},*hpuRate_{};
     QTimer* autoPollTimer_{};
     Byte seq_=0;
@@ -452,6 +455,7 @@ public:
     void close(){
         active_=false;
         QMetaObject::invokeMethod(worker_,[w=worker_](){w->close();},Qt::BlockingQueuedConnection);
+        state_.hpu.invalidateRegisters();
     }
 };
 
@@ -804,11 +808,12 @@ QWidget* MercuryGui::buildHpu(){
     auto*buttons=new QHBoxLayout;
     buttons->addWidget(btn("Apply AUX PAER + OnlyEventsRx",control,[this](){
         if(!isUdp()){errorBox(this,"HPU control requires UDP connection");return;}
-        sendHpuWrite(0x48,0x02000100,0x0f);sendHpuWrite(0x60,0x00000002,0x0f);
+        sendHpuWrite(0x48,0x140A0203,0x0f);sendHpuWrite(0x60,0x00000002,0x0f);
         sendHpuWrite(0x00,0x00002002,0x0f);
     }));
     buttons->addWidget(btn("Read project registers",control,[this](){
         for(auto a:HpuPollRegisters)sendHpuRead(Byte(a));
+        for(auto a:HardwareMonitorRegisters)sendHpuRead(Byte(a));
     }));
     buttons->addWidget(btn("Read all",control,[this](){
         for(auto r:HpuRegisters)sendHpuRead(Byte(r.addr));
@@ -852,6 +857,22 @@ QWidget* MercuryGui::buildHpu(){
         }
     });
     cv->addWidget(regsTable_,1);pages->addTab(control,"Registers and configuration");
+    auto*monitor=new QWidget;auto*mv=new QVBoxLayout(monitor);
+    mv->addWidget(lbl("Live FPGA register samples — configure Auto status period on Registers tab"));
+    auto*debugBox=new QGroupBox("ASIC debug input levels");auto*dg=new QGridLayout(debugBox);
+    for(int i=0;i<19;++i){
+        dbgLevels_[i]=lbl(QString("DBG %1: --").arg(i+1));
+        dg->addWidget(dbgLevels_[i],i/5,i%5);
+    }
+    mv->addWidget(debugBox);
+    auto*dacBox=new QGroupBox("DAC scheduler active channels");auto*ag=new QGridLayout(dacBox);
+    for(int i=0;i<32;++i){
+        dacLevels_[i]=lbl(QString("%1%2: --").arg(i/8+1).arg(QChar::fromLatin1(char('A'+i%8))));
+        ag->addWidget(dacLevels_[i],i/8,i%8);
+    }
+    mv->addWidget(dacBox);
+    programMonitor_=lbl("Programming: --");mv->addWidget(programMonitor_);
+    mv->addStretch();pages->addTab(monitor,"Hardware monitor");
     auto*events=new QWidget;auto*ev=new QVBoxLayout(events);
     auto*actions=new QHBoxLayout;
     actions->addWidget(btn("Clear events",events,[this](){state_.hpu.clear();eventTable_->setRowCount(0);}));
@@ -961,6 +982,7 @@ void MercuryGui::pollHpu(){
     if(!autoPoll_ || !autoPoll_->isChecked() || !isUdp())return;
     int index=pollIndex_++%int(HpuPollRegisters.size());
     sendHpuRead(Byte(HpuPollRegisters[std::size_t(index)]));
+    for(auto a:HardwareMonitorRegisters)sendHpuRead(Byte(a));
 }
 void MercuryGui::refreshHpu(){
     for(int i=0;i<int(HpuRegisters.size());++i){
@@ -971,6 +993,15 @@ void MercuryGui::refreshHpu(){
             regsTable_->item(i,4)->setText(sh(axi));
         }
     }
+    const int age=3*autoPollMs_->value()+1000;
+    std::uint32_t dbg=0,dac=0,pr=0,pc=0;
+    const bool dbgOk=isUdp()&&state_.hpu.getFreshRegister(0xC0,dbg,age);
+    const bool dacOk=isUdp()&&state_.hpu.getFreshRegister(0xC4,dac,age);
+    const bool prOk=isUdp()&&state_.hpu.getFreshRegister(0xC8,pr,age);
+    const bool pcOk=isUdp()&&state_.hpu.getFreshRegister(0xCC,pc,age);
+    for(int i=0;i<19;++i)dbgLevels_[i]->setText(QString("DBG %1: %2").arg(i+1).arg(!dbgOk?"--":(dbg&(1u<<i))?"HIGH":"LOW"));
+    for(int i=0;i<32;++i)dacLevels_[i]->setText(QString("%1%2: %3").arg(i/8+1).arg(QChar::fromLatin1(char('A'+i%8))).arg(!dacOk?"--":(dac&(1u<<i))?"ON":"OFF"));
+    programMonitor_->setText(prOk?QString("Program status %1 | Bias %2 | Marker %3 | completed %4").arg(sh(pr,8)).arg(pr&64?"ON":"OFF").arg(sh((pr>>16)&255,2)).arg(pcOk?QString::number(pc):QString("--")):QString("Programming: -- (no fresh response)"));
     static std::uint64_t lastEvents=std::numeric_limits<std::uint64_t>::max();
     auto total=state_.hpu.count();
     hpuStatus_->setText(QString("HPU Core source=0x09 | total events=%1 | buffered last 250000 | 9-bit address").arg(qulonglong(total)));

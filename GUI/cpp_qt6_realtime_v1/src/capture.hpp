@@ -165,6 +165,7 @@ class HpuCapture {
     std::array<std::uint32_t,256> registers_{};
     std::array<int,256> axi_{};
     std::array<bool,256> present_{};
+    std::array<std::chrono::steady_clock::time_point,256> registerTime_{};
     std::uint64_t total_=0;
     std::uint64_t epoch_=0;
     std::uint32_t lastRaw_=0;
@@ -193,7 +194,7 @@ public:
             else rateBins_.push_back({bucket,1});
             while(rateBins_.size()>64)rateBins_.pop_front();
         } else if(f.payload[0]==0x82&&f.payload.size()>=8){
-            Byte a=f.payload[1];registers_[a]=be32(f.payload.data()+4);axi_[a]=f.payload[2];present_[a]=true;
+            Byte a=f.payload[1];registers_[a]=be32(f.payload.data()+4);axi_[a]=f.payload[2];present_[a]=true;registerTime_[a]=std::chrono::steady_clock::now();
         } else if(f.payload[0]==0x81&&f.payload.size()>=4){
             Byte a=f.payload[1];axi_[a]=f.payload[2];
         }
@@ -222,6 +223,13 @@ public:
         std::lock_guard<std::mutex>g(mutex_);return {records_.begin(),records_.end()};
     }
     std::array<std::uint64_t,512> histogram()const{std::lock_guard<std::mutex>g(mutex_);return histogram_;}
+    bool getFreshRegister(Byte addr,std::uint32_t& value,int maxAgeMs)const{
+        std::lock_guard<std::mutex>g(mutex_);
+        if(!present_[addr] || axi_[addr]!=0 ||
+           std::chrono::steady_clock::now()-registerTime_[addr]>std::chrono::milliseconds(maxAgeMs)) return false;
+        value=registers_[addr];return true;
+    }
+    void invalidateRegisters(){std::lock_guard<std::mutex>g(mutex_);present_.fill(false);}
     bool getRegister(Byte addr,std::uint32_t&value,int&axi)const{
         std::lock_guard<std::mutex>g(mutex_);if(!present_[addr])return false;
         value=registers_[addr];axi=axi_[addr];return true;
