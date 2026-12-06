@@ -32,6 +32,20 @@ if {![file isfile $xu5_bd_script]} {
 if {![file isdirectory $xu5_hpu_repo]} {
     error "HPU Core IP repository not found: $xu5_hpu_repo"
 }
+# Require explicit acknowledgement of the external AH13 direction change.
+# This does not substitute for checking the PCB and reset dependencies.
+if {![info exists ::env(XU5_AH13_DEBUG_CONFIRMED)] || $::env(XU5_AH13_DEBUG_CONFIRMED) ne "1"} {
+    error "AH13 formerly drove Rst_N; verify PCB and set XU5_AH13_DEBUG_CONFIRMED=1 before building."
+}
+# Fail closed on missing HPU reset patch.
+set hpu_axilite [file join $xu5_hpu_repo src hdl neuserial_lib axilite.vhd]
+if {![file isfile $hpu_axilite]} {error "Missing HPU axilite.vhd"}
+set hpu_fd [open $hpu_axilite r]
+set hpu_text [read $hpu_fd]
+close $hpu_fd
+if {![regexp {i_RX_CNFG_reg\s*<=\s*x"140A0203"\s*;} $hpu_text]} {
+    error "HPU reset default not patched. Run Prepare-HPU-Phase1.ps1 first."
+}
 if {[file exists $xu5_output_dir]} {
     error "Output path must be new so no previous project is overwritten: $xu5_output_dir"
 }

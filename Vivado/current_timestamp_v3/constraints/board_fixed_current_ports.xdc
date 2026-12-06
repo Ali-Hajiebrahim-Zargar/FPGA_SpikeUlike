@@ -19,7 +19,7 @@ set_property -dict {PACKAGE_PIN AD15 IOSTANDARD LVCMOS18} [get_ports ETH_resetn]
 # LEDs and reset
 set_property -dict {PACKAGE_PIN D12 IOSTANDARD LVCMOS18} [get_ports {LED_N_PL[0]}]
 set_property -dict {PACKAGE_PIN C12 IOSTANDARD LVCMOS18} [get_ports {LED_N_PL[1]}]
-set_property -dict {PACKAGE_PIN AH13 IOSTANDARD LVCMOS18} [get_ports Rst_N]
+# AH13 reassigned to DBG_DIG_BUF[8]; no external Rst_N port.
 
 # Optional slew for fast Ethernet TX-related outputs
 

@@ -63,6 +63,15 @@ ENTITY AXIS_HPU_CONTROL_BRIDGE IS
         ACLK                  : IN  STD_LOGIC;
         ARESETN               : IN  STD_LOGIC;
 
+        -- Local read-only status registers; native HPU transactions unchanged.
+        DBG_DIG_BUF_I         : IN STD_LOGIC_VECTOR(18 DOWNTO 0);
+        DAC1_ACTIVE_I         : IN STD_LOGIC_VECTOR(7 DOWNTO 0);
+        DAC2_ACTIVE_I         : IN STD_LOGIC_VECTOR(7 DOWNTO 0);
+        DAC3_ACTIVE_I         : IN STD_LOGIC_VECTOR(7 DOWNTO 0);
+        DAC4_ACTIVE_I         : IN STD_LOGIC_VECTOR(7 DOWNTO 0);
+        PROGRAM_STATUS_I      : IN STD_LOGIC_VECTOR(31 DOWNTO 0);
+        PROGRAM_COUNT_I       : IN STD_LOGIC_VECTOR(31 DOWNTO 0);
+
         -- 8-bit command stream from AXIS_CMD_PACKET_ROUTER.M_HPU
         S_AXIS_TDATA          : IN  STD_LOGIC_VECTOR(7 DOWNTO 0);
         S_AXIS_TKEEP          : IN  STD_LOGIC_VECTOR(0 DOWNTO 0);
@@ -188,6 +197,17 @@ ARCHITECTURE RTL OF AXIS_HPU_CONTROL_BRIDGE IS
     SIGNAL COMMAND_DONE_R     : STD_LOGIC := '0';
     SIGNAL PROTOCOL_ERROR_R   : STD_LOGIC := '0';
 
+    SIGNAL DBG_META_R : STD_LOGIC_VECTOR(18 DOWNTO 0) := (OTHERS => '0');
+    SIGNAL DBG_SYNC_R : STD_LOGIC_VECTOR(18 DOWNTO 0) := (OTHERS => '0');
+    ATTRIBUTE ASYNC_REG : STRING;
+    ATTRIBUTE ASYNC_REG OF DBG_META_R : SIGNAL IS "TRUE";
+    ATTRIBUTE ASYNC_REG OF DBG_SYNC_R : SIGNAL IS "TRUE";
+
+    FUNCTION IS_LOCAL_ADDR(A : STD_LOGIC_VECTOR(7 DOWNTO 0)) RETURN BOOLEAN IS
+    BEGIN
+        RETURN A = X"C0" OR A = X"C4" OR A = X"C8" OR A = X"CC";
+    END FUNCTION;
+
     PROCEDURE LOAD_ERROR_RESPONSE (
         SIGNAL RESP      : OUT BYTE_ARRAY_T;
         SIGNAL RESP_LAST : OUT INTEGER;
@@ -207,6 +227,14 @@ ARCHITECTURE RTL OF AXIS_HPU_CONTROL_BRIDGE IS
     END PROCEDURE;
 
 BEGIN
+
+    PROCESS(ACLK)
+    BEGIN
+        IF RISING_EDGE(ACLK) THEN
+            DBG_META_R <= DBG_DIG_BUF_I;
+            DBG_SYNC_R <= DBG_META_R;
+        END IF;
+    END PROCESS;
 
     S_AXIS_TREADY <= '1' WHEN STATE_R = ST_RECEIVE ELSE '0';
 
@@ -326,7 +354,16 @@ BEGIN
                                     IF V_FRAME_SIZE = 8 THEN
                                         RX_FRAME_ERROR_R <= '0';
                                         TIMEOUT_COUNT_R <= 0;
-                                        STATE_R <= ST_WRITE_REQUEST;
+                                        IF IS_LOCAL_ADDR(V_ADDRESS) THEN
+                                            -- SLVERR: local status is read-only.
+                                            RESPONSE_R <= (X"81", V_ADDRESS, X"02", X"00",
+                                                           X"00", X"00", X"00", X"00");
+                                            RESPONSE_LAST_R <= 3;
+                                            RESPONSE_INDEX_R <= 0;
+                                            STATE_R <= ST_SEND_RESPONSE;
+                                        ELSE
+                                            STATE_R <= ST_WRITE_REQUEST;
+                                        END IF;
                                     ELSE
                                         LOAD_ERROR_RESPONSE(RESPONSE_R, RESPONSE_LAST_R, X"02", V_ADDRESS);
                                         RESPONSE_INDEX_R <= 0;
@@ -339,7 +376,39 @@ BEGIN
                                     IF V_FRAME_SIZE = 2 THEN
                                         RX_FRAME_ERROR_R <= '0';
                                         TIMEOUT_COUNT_R <= 0;
-                                        STATE_R <= ST_READ_REQUEST;
+                                        IF IS_LOCAL_ADDR(V_ADDRESS) THEN
+                                            RESPONSE_R(0) <= X"82";
+                                            RESPONSE_R(1) <= V_ADDRESS;
+                                            RESPONSE_R(2) <= X"00";
+                                            RESPONSE_R(3) <= X"00";
+                                            CASE V_ADDRESS IS
+                                                WHEN X"C0" =>
+                                                    RESPONSE_R(4) <= X"00";
+                                                    RESPONSE_R(5) <= "00000" & DBG_SYNC_R(18 DOWNTO 16);
+                                                    RESPONSE_R(6) <= DBG_SYNC_R(15 DOWNTO 8);
+                                                    RESPONSE_R(7) <= DBG_SYNC_R(7 DOWNTO 0);
+                                                WHEN X"C4" =>
+                                                    RESPONSE_R(4) <= DAC4_ACTIVE_I;
+                                                    RESPONSE_R(5) <= DAC3_ACTIVE_I;
+                                                    RESPONSE_R(6) <= DAC2_ACTIVE_I;
+                                                    RESPONSE_R(7) <= DAC1_ACTIVE_I;
+                                                WHEN X"C8" =>
+                                                    RESPONSE_R(4) <= PROGRAM_STATUS_I(31 DOWNTO 24);
+                                                    RESPONSE_R(5) <= PROGRAM_STATUS_I(23 DOWNTO 16);
+                                                    RESPONSE_R(6) <= PROGRAM_STATUS_I(15 DOWNTO 8);
+                                                    RESPONSE_R(7) <= PROGRAM_STATUS_I(7 DOWNTO 0);
+                                                WHEN OTHERS =>
+                                                    RESPONSE_R(4) <= PROGRAM_COUNT_I(31 DOWNTO 24);
+                                                    RESPONSE_R(5) <= PROGRAM_COUNT_I(23 DOWNTO 16);
+                                                    RESPONSE_R(6) <= PROGRAM_COUNT_I(15 DOWNTO 8);
+                                                    RESPONSE_R(7) <= PROGRAM_COUNT_I(7 DOWNTO 0);
+                                            END CASE;
+                                            RESPONSE_LAST_R <= 7;
+                                            RESPONSE_INDEX_R <= 0;
+                                            STATE_R <= ST_SEND_RESPONSE;
+                                        ELSE
+                                            STATE_R <= ST_READ_REQUEST;
+                                        END IF;
                                     ELSE
                                         LOAD_ERROR_RESPONSE(RESPONSE_R, RESPONSE_LAST_R, X"02", V_ADDRESS);
                                         RESPONSE_INDEX_R <= 0;

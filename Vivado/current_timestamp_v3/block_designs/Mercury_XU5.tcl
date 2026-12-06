@@ -261,7 +261,8 @@ proc create_root_design { parentCell } {
   set ETH_CLK25 [ create_bd_port -dir O -type clk ETH_CLK25 ]
   set ETH_CLK10 [ create_bd_port -dir O -type clk ETH_CLK10 ]
   set ETH_resetn [ create_bd_port -dir O ETH_resetn ]
-  set Rst_N [ create_bd_port -dir O -type rst Rst_N ]
+  # AH13 is ASIC debug input 9; retain internal reset fanout only.
+  set DBG_DIG_BUF [ create_bd_port -dir I -from 18 -to 0 DBG_DIG_BUF ]
   set LED_N_PL [ create_bd_port -dir O -from 1 -to 0 LED_N_PL ]
   set SPIKE_CHIP_CLK [ create_bd_port -dir O SPIKE_CHIP_CLK ]
   set SPIKE_CHIP_DATA [ create_bd_port -dir O SPIKE_CHIP_DATA ]
@@ -1046,6 +1047,13 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_ports SPIKE_CHIP_ENABLE]
   connect_bd_net -net spike_en_const_dout [get_bd_pins spike_en_const/dout] [get_bd_ports en_aer] [get_bd_ports en_taxel]
   connect_bd_net [get_bd_pins axis_spike_programmer_0/POWER_UP_BIAS_GEN_O] [get_bd_ports power_up_bias_gen]
+  connect_bd_net [get_bd_ports DBG_DIG_BUF] [get_bd_pins hpu_control_bridge_0/DBG_DIG_BUF_I]
+  connect_bd_net [get_bd_pins axis_spike_programmer_0/PROGRAM_STATUS_O] [get_bd_pins hpu_control_bridge_0/PROGRAM_STATUS_I]
+  connect_bd_net [get_bd_pins axis_spike_programmer_0/PROGRAM_COUNT_O] [get_bd_pins hpu_control_bridge_0/PROGRAM_COUNT_I]
+  connect_bd_net [get_bd_pins dac8568_driver_1/ACTIVE_MASK_O] [get_bd_pins hpu_control_bridge_0/DAC1_ACTIVE_I]
+  connect_bd_net [get_bd_pins dac8568_driver_2/ACTIVE_MASK_O] [get_bd_pins hpu_control_bridge_0/DAC2_ACTIVE_I]
+  connect_bd_net [get_bd_pins dac8568_driver_3/ACTIVE_MASK_O] [get_bd_pins hpu_control_bridge_0/DAC3_ACTIVE_I]
+  connect_bd_net [get_bd_pins dac8568_driver_4/ACTIVE_MASK_O] [get_bd_pins hpu_control_bridge_0/DAC4_ACTIVE_I]
   connect_bd_net -net axis_spike_programmer_0_CHIP_LATCH_O  [get_bd_pins axis_spike_programmer_0/CHIP_LATCH_O] \
   [get_bd_ports SPIKE_CHIP_LATCH]
   connect_bd_net -net axis_spike_programmer_0_SUCCESS_LED_O  [get_bd_pins axis_spike_programmer_0/SUCCESS_LED_O] \
@@ -1224,8 +1232,7 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   connect_bd_net -net zynq_ultra_ps_e_pl_resetn0  [get_bd_pins zynq_ultra_ps_e/pl_resetn0] \
   [get_bd_pins ps_sys_rst/ext_reset_in] \
   [get_bd_pins ddr4_sys_rst/ext_reset_in] \
-  [get_bd_pins clk_wiz_gmii2rgmii/resetn] \
-  [get_bd_ports Rst_N]
+  [get_bd_pins clk_wiz_gmii2rgmii/resetn]
 
   # Create address segments
   assign_bd_address -offset 0x80020000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e/Data] [get_bd_addr_segs axi_dma_cmd/S_AXI_LITE/Reg] -force
