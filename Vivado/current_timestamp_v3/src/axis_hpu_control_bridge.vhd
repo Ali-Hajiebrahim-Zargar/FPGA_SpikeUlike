@@ -205,7 +205,7 @@ ARCHITECTURE RTL OF AXIS_HPU_CONTROL_BRIDGE IS
 
     FUNCTION IS_LOCAL_ADDR(A : STD_LOGIC_VECTOR(7 DOWNTO 0)) RETURN BOOLEAN IS
     BEGIN
-        RETURN A = X"C0" OR A = X"C4" OR A = X"C8" OR A = X"CC";
+        RETURN A = X"C0" OR A = X"C4" OR A = X"C8" OR A = X"CC" OR A = X"D0";
     END FUNCTION;
 
     PROCEDURE LOAD_ERROR_RESPONSE (
@@ -397,11 +397,17 @@ BEGIN
                                                     RESPONSE_R(5) <= PROGRAM_STATUS_I(23 DOWNTO 16);
                                                     RESPONSE_R(6) <= PROGRAM_STATUS_I(15 DOWNTO 8);
                                                     RESPONSE_R(7) <= PROGRAM_STATUS_I(7 DOWNTO 0);
-                                                WHEN OTHERS =>
+                                                WHEN X"CC" =>
                                                     RESPONSE_R(4) <= PROGRAM_COUNT_I(31 DOWNTO 24);
                                                     RESPONSE_R(5) <= PROGRAM_COUNT_I(23 DOWNTO 16);
                                                     RESPONSE_R(6) <= PROGRAM_COUNT_I(15 DOWNTO 8);
                                                     RESPONSE_R(7) <= PROGRAM_COUNT_I(7 DOWNTO 0);
+                                                WHEN OTHERS =>
+                                                    -- Monitor protocol capability/version: "SM" v1.
+                                                    RESPONSE_R(4) <= X"53";
+                                                    RESPONSE_R(5) <= X"4D";
+                                                    RESPONSE_R(6) <= X"00";
+                                                    RESPONSE_R(7) <= X"01";
                                             END CASE;
                                             RESPONSE_LAST_R <= 7;
                                             RESPONSE_INDEX_R <= 0;

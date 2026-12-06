@@ -994,11 +994,12 @@ void MercuryGui::refreshHpu(){
         }
     }
     const int age=3*autoPollMs_->value()+1000;
-    std::uint32_t dbg=0,dac=0,pr=0,pc=0;
-    const bool dbgOk=isUdp()&&state_.hpu.getFreshRegister(0xC0,dbg,age);
-    const bool dacOk=isUdp()&&state_.hpu.getFreshRegister(0xC4,dac,age);
-    const bool prOk=isUdp()&&state_.hpu.getFreshRegister(0xC8,pr,age);
-    const bool pcOk=isUdp()&&state_.hpu.getFreshRegister(0xCC,pc,age);
+    std::uint32_t dbg=0,dac=0,pr=0,pc=0,id=0;
+    const bool monitorOk=isUdp()&&state_.hpu.getFreshRegister(0xD0,id,age)&&id==0x534D0001u;
+    const bool dbgOk=monitorOk&&state_.hpu.getFreshRegister(0xC0,dbg,age);
+    const bool dacOk=monitorOk&&state_.hpu.getFreshRegister(0xC4,dac,age);
+    const bool prOk=monitorOk&&state_.hpu.getFreshRegister(0xC8,pr,age);
+    const bool pcOk=monitorOk&&state_.hpu.getFreshRegister(0xCC,pc,age);
     for(int i=0;i<19;++i)dbgLevels_[i]->setText(QString("DBG %1: %2").arg(i+1).arg(!dbgOk?"--":(dbg&(1u<<i))?"HIGH":"LOW"));
     for(int i=0;i<32;++i)dacLevels_[i]->setText(QString("%1%2: %3").arg(i/8+1).arg(QChar::fromLatin1(char('A'+i%8))).arg(!dacOk?"--":(dac&(1u<<i))?"ON":"OFF"));
     programMonitor_->setText(prOk?QString("Program status %1 | Bias %2 | Marker %3 | completed %4").arg(sh(pr,8)).arg(pr&64?"ON":"OFF").arg(sh((pr>>16)&255,2)).arg(pcOk?QString::number(pc):QString("--")):QString("Programming: -- (no fresh response)"));

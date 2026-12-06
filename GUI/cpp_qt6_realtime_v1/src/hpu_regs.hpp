@@ -2,7 +2,7 @@
 #include <array>
 namespace xu5 {
 struct HpuRegister {int addr;const char* name;const char* access;const char* description;};
-constexpr std::array<HpuRegister,46> HpuRegisters {{
+constexpr std::array<HpuRegister,47> HpuRegisters {{
   {0,"CTRL","R/W","Global control; bit13 OnlyEventsRx, bit1 AXI-stream enable"},
   {4,"LPBK_CNFG","R/W","Left/right HSSAER loopback configuration"},
   {8,"RX_DATA","R","RX FIFO data"},
@@ -49,7 +49,8 @@ constexpr std::array<HpuRegister,46> HpuRegisters {{
   {0xC4,"DAC_ACTIVE_STATUS","R","DAC1..4 masks; A=bit0 in each byte"},
   {0xC8,"ASIC_PROGRAM_STATUS","R","Programmer status and marker; bit6 bias power"},
   {0xCC,"ASIC_PROGRAM_COUNT","R","Completed latch pulses since PL configuration"},
+  {0xD0,"MONITOR_ID","R","Status protocol signature 0x534D0001"},
 }};
-constexpr std::array<int,4> HardwareMonitorRegisters{{0xC0,0xC4,0xC8,0xCC}};
+constexpr std::array<int,5> HardwareMonitorRegisters{{0xD0,0xC0,0xC4,0xC8,0xCC}};
 constexpr std::array<int,9> HpuPollRegisters{{0x00,0x18,0x40,0x48,0x50,0x5C,0x60,0xA4,0xA8}};
 }

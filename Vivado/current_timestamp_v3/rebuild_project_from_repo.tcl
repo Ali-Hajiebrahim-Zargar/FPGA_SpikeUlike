@@ -24,7 +24,7 @@ foreach name $full_required {
 foreach name {src/en_gmii2rgmii.edn src/Mercury_XU5_timing.tcl scripts/settings.tcl} {
     if {![file isfile [file join $full_en $name]]} {error "Missing upstream input: $name"}
 }
-foreach name {tb_axis_cmd_packet_router.vhd tb_axis_spike_programmer.vhd} {
+foreach name {tb_axis_cmd_packet_router.vhd tb_axis_spike_programmer.vhd tb_axis_hpu_status_bridge.vhd} {
     if {![file isfile [file join $full_root sim $name]]} {error "Missing testbench: $name"}
 }
 
@@ -125,7 +125,7 @@ set_property STEPS.INIT_DESIGN.TCL.PRE $full_hook [get_runs impl_1]
 set_property auto_incremental_checkpoint 0 [get_runs synth_1]
 set_property auto_incremental_checkpoint 0 [get_runs impl_1]
 
-foreach name {tb_axis_cmd_packet_router.vhd tb_axis_spike_programmer.vhd} {
+foreach name {tb_axis_cmd_packet_router.vhd tb_axis_spike_programmer.vhd tb_axis_hpu_status_bridge.vhd} {
     add_files -norecurse -fileset sim_1 [file join $full_root sim $name]
 }
 set_property top tb_axis_cmd_packet_router [get_filesets sim_1]
