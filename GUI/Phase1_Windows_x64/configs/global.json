@@ -1,0 +1,40 @@
+{
+  "vdda": 1.8,
+  "vddd": 1.8,
+  "master_currents": [
+    "70p",
+    "550p",
+    "4.45n",
+    "35n",
+    "0.28u",
+    "2.25u"
+  ],
+  "in_between_delay": "50n",
+  "rising_falling": "1n",
+  "width": "100n",
+  "capacitances_array": [
+    1,
+    1,
+    2,
+    4,
+    8,
+    16,
+    32,
+    64
+  ],
+  "sa_direct_pad": false,
+  "paer_bits": [true, true, true, true, true],
+  "output_buffers_enabled": true,
+  "path_prefix": "chip.core",
+  "ic_paths": {
+    "sa_direct_pad": null,
+    "voltages": {
+      "vb_dc": null,
+      "vb_ext": null,
+      "vb_ace_high": null,
+      "vb_ace_low": null,
+      "tst_vb_decay_thr": null,
+      "tst_vb_neuron_ref": null
+    }
+  }
+}

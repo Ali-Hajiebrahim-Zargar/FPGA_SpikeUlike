@@ -1,0 +1,327 @@
+[
+  {
+    "name": "ngb_master",
+    "current": "2u",
+    "type": "n"
+  },
+  {
+    "name": "pgb_r2r",
+    "current": "1.6n",
+    "type": "p"
+  },
+  {
+    "name": "ngb_r2r",
+    "current": "1.6n",
+    "type": "n"
+  },
+  {
+    "name": "ngb_fa_diff",
+    "current": "166p",
+    "type": "n"
+  },
+  {
+    "name": "ngb_fa_ebb",
+    "current": "83p",
+    "type": "n"
+  },
+  {
+    "name": "ngb_fa_flood",
+    "current": "333p",
+    "type": "n"
+  },
+  {
+    "name": "ngb_fa_ebb_f",
+    "current": "1.6n",
+    "type": "n"
+  },
+  {
+    "name": "pgb_fa_flood_f",
+    "current": "1.6n",
+    "type": "p"
+  },
+  {
+    "name": "ngb_fa_refr",
+    "current": "16.6p",
+    "type": "n"
+  },
+  {
+    "name": "ngb_sa_diff",
+    "current": "16.6n",
+    "type": "n"
+  },
+  {
+    "name": "ngb_sa_dpi_thr",
+    "current": "8.3n",
+    "type": "n"
+  },
+  {
+    "name": "ngb_sa_dpi_leak",
+    "current": "25p",
+    "type": "n"
+  },
+  {
+    "name": "ngb_sa_neuron_reset",
+    "current": "1.6n",
+    "type": "n"
+  },
+  {
+    "name": "pgb_sa_adap_drive",
+    "current": "0p",
+    "type": "p"
+  },
+  {
+    "name": "ngb_sa_adap_thr",
+    "current": "16.6p",
+    "type": "n"
+  },
+  {
+    "name": "ngb_sa_adap_leak",
+    "current": "20p",
+    "type": "n"
+  },
+  {
+    "name": "pgb_sa_wlr_sat",
+    "current": "1.6n",
+    "type": "p"
+  },
+  {
+    "name": "pgb_sa_diff",
+    "current": "16.6n",
+    "type": "p"
+  },
+  {
+    "name": "ngb_sa_pulse_ex",
+    "current": "166p",
+    "type": "n"
+  },
+  {
+    "name": "ngb_ace_leak",
+    "current": "1.6n",
+    "type": "n"
+  },
+  {
+    "name": "ngb_dc",
+    "current": "100p",
+    "type": "n"
+  },
+  {
+    "name": "pgb_dc",
+    "current": "100p",
+    "type": "p"
+  },
+  {
+    "name": "ngb_ace_wop",
+    "current": "166p",
+    "type": "n"
+  },
+  {
+    "name": "ngb_ace_pulse_ex",
+    "current": "166p",
+    "type": "n"
+  },
+  {
+    "name": "all_ngb_buf",
+    "current": "666p",
+    "type": "n"
+  },
+  {
+    "name": "grn_fed_ngb_fac_w",
+    "current": "10n",
+    "type": "n"
+  },
+  {
+    "name": "grn_fed_ngb_trg_w",
+    "current": "50p",
+    "type": "n"
+  },
+  {
+    "name": "grn_fed_ngb_gain_syn",
+    "current": "100p",
+    "type": "n"
+  },
+  {
+    "name": "grn_fed_ngb_leak_osc",
+    "current": "1p",
+    "type": "n"
+  },
+  {
+    "name": "grn_fed_ngb_leak_tde",
+    "current": "10p",
+    "type": "n"
+  },
+  {
+    "name": "grn_fed_ngb_pw",
+    "current": "100p",
+    "type": "n"
+  },
+  {
+    "name": "grn_fed_ngb_ref_osc",
+    "current": "1n",
+    "type": "n"
+  },
+  {
+    "name": "grn_fed_ngb_ref_tde",
+    "current": "5n",
+    "type": "n"
+  },
+  {
+    "name": "grn_fed_ngb_st",
+    "current": "100n",
+    "type": "n"
+  },
+  {
+    "name": "grn_fed_ngb_tau_syn",
+    "current": "5p",
+    "type": "n"
+  },
+  {
+    "name": "grn_fed_ngb_thr_osc",
+    "current": "100p",
+    "type": "n"
+  },
+  {
+    "name": "grn_fed_ngb_thr_tde",
+    "current": "10p",
+    "type": "n"
+  },
+  {
+    "name": "grn_fed_pgb_fac_tau",
+    "current": "30p",
+    "type": "p"
+  },
+  {
+    "name": "grn_fed_pgb_trg_tau",
+    "current": "60p",
+    "type": "p"
+  },
+  {
+    "name": "grn_fed_pgb_input_osc",
+    "current": "15n",
+    "type": "p"
+  },
+  {
+    "name": "grn_fed_pgb_rest_tde",
+    "current": "3p",
+    "type": "p"
+  },
+  {
+    "name": "grn_fed_pgb_w_syn",
+    "current": "1200p",
+    "type": "p"
+  },
+  {
+    "name": "grn_fed_pgb_st",
+    "current": "300n",
+    "type": "p"
+  },
+  {
+    "name": "grn_rnz_ngb_igain",
+    "current": "6.46p",
+    "type": "n"
+  },
+  {
+    "name": "grn_rnz_ngb_itau",
+    "current": "1.9p",
+    "type": "n"
+  },
+  {
+    "name": "grn_rnz_ngb_ithr",
+    "current": "8.78p",
+    "type": "n"
+  },
+  {
+    "name": "grn_rnz_ngb_stv_inv",
+    "current": "1500n",
+    "type": "n"
+  },
+  {
+    "name": "grn_rnz_pgb_ineg",
+    "current": "269.02p",
+    "type": "p"
+  },
+  {
+    "name": "grn_rnz_pgb_stv_inv",
+    "current": "108.1p",
+    "type": "p"
+  },
+  {
+    "name": "tst_ngb_leak_diff2",
+    "current": "6.46p",
+    "type": "n"
+  },
+  {
+    "name": "tst_ngb_tau_diff2",
+    "current": "1.9p",
+    "type": "n"
+  },
+  {
+    "name": "tst_ngb_leak_hyst",
+    "current": "8.78p",
+    "type": "n"
+  },
+  {
+    "name": "tst_pgb_wlr_sat",
+    "current": "1500n",
+    "type": "p"
+  },
+  {
+    "name": "tst_Vtau_fast",
+    "current": "1500n",
+    "type": "n"
+  },
+  {
+    "name": "tst_VG_fastDPI",
+    "current": "269.02p",
+    "type": "n"
+  },
+  {
+    "name": "tst_Vthr_fast",
+    "current": "108.1p",
+    "type": "n"
+  },
+  {
+    "name": "tst_Vlin_fast",
+    "current": "108.1p",
+    "type": "n"
+  },
+  {
+    "name": "tst_Vgain_fast",
+    "current": "108.1p",
+    "type": "n"
+  },
+  {
+    "name": "tst_Vtau_slow",
+    "current": "108.1p",
+    "type": "n"
+  },
+  {
+    "name": "tst_VG_slowDPI",
+    "current": "108.1p",
+    "type": "n"
+  },
+  {
+    "name": "tst_Vthr_slow",
+    "current": "108.1p",
+    "type": "n"
+  },
+  {
+    "name": "tst_Vlin_slow",
+    "current": "108.1p",
+    "type": "n"
+  },
+  {
+    "name": "tst_Vgain_slow",
+    "current": "108.1p",
+    "type": "n"
+  },
+  {
+    "name": "tst_Vtau_uslow",
+    "current": "108.1p",
+    "type": "n"
+  },
+  {
+    "name": "tst_VG_uslowDPI",
+    "current": "108.1p",
+    "type": "n"
+  }
+]

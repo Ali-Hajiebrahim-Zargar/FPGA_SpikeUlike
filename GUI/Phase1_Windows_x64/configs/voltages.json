@@ -1,0 +1,32 @@
+[
+  {
+    "name": "vb_dc",
+    "voltage": 0,
+    "buffer": true
+  },
+  {
+    "name": "vb_ext",
+    "voltage": 0,
+    "buffer": true
+  },
+  {
+    "name": "vb_ace_high",
+    "voltage": 0,
+    "buffer": true
+  },
+  {
+    "name": "vb_ace_low",
+    "voltage": 0,
+    "buffer": true
+  },
+  {
+    "name": "tst_vb_decay_thr",
+    "voltage": 0,
+    "buffer": true
+  },
+  {
+    "name": "tst_vb_neuron_ref",
+    "voltage": 0,
+    "buffer": true
+  }
+]
