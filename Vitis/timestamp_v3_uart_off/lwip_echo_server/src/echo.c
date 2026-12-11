@@ -21,9 +21,10 @@
 #define UDP_CMD_PORT        5001U
 
 /*
- * Command format uses a 4-byte outer header and an 8-bit DATA_LENGTH_MINUS_ONE
- * field. Therefore the largest legal payload is 256 bytes and the largest
- * complete command packet is 260 bytes.
+ * V1 uses a 4-byte header and an 8-bit DATA_LENGTH_MINUS_ONE (max 256 bytes).
+ * V2 uses a 5-byte header and a 16-bit length-minus-one for source 00 only.
+ * Current V2 maximum is 422 payload bytes (427 total). FPGA checks exact length.
+ * HPU source 09 telemetry forwards Phase 1 monitor replies without a new format.
  */
 #define CMD_DMA_MAX_PAYLOAD_SIZE  422U
 #define CMD_DMA_BUF_SIZE          (5U + CMD_DMA_MAX_PAYLOAD_SIZE)
@@ -499,7 +500,8 @@ static void CheckTmDmaReceive(void)
 
     TmFrameCounter++;
 
-    /* Avoid making UART the telemetry bottleneck. */
+    /* Rate-limit diagnostics; the UART-off BSP discards outbyte characters.
+     * Formatting still costs CPU time; the Ethernet telemetry path is unchanged. */
     if (ShouldPrintTmDebug(TmFrameCounter)) {
         xil_printf("[TM DMA] complete, actual_len=%lu, DMASR=0x%08lx\r\n",
                    (unsigned long)ActualLength,

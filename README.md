@@ -1,19 +1,18 @@
 # FPGA SpikeUlike — Mercury XU5 / PE1 Ethernet control and telemetry
 
-## Current December 2026 Timestamp V3 candidate
+## Modified hardware — current Phase 1 candidate (December 10, 2026)
 
-**Start here for the latest branch, not the historical October snapshot below.** Vivado/Vitis 2025.1, 3371-bit Spike programmer, 1 ms active-low LATCH, constant ENABLE and three external enables (AF10/AG10/W10), four DAC8568 and four physical AD7266 paths, HPU Aux PAER, 32-bit 1 us TM, KSZ9031 Enclustra PHY delay correction, UART-off and C++/Qt6 GUI.
+**Branch: modified-hardware.** Vivado/Vitis 2025.1, 3371-bit programmer, active-low 1 ms LATCH, sticky marker-qualified W10 bias power, 19 debug inputs, 32 DAC activity bits, HPU PAER 0x140A0203, Ethernet PHY delay patch and application UART output suppressed.
 
-- [Complete system architecture, modules, protocols, AXI addresses, and pin maps](docs/v3-architecture.md)
-- [Build/reproduction guide](docs/v3-rebuild.md)
-- [December 3 validation, artifact hashes, development history, hardware acceptance](docs/2026-12-03-build-validation.md)
-- [Exact Ethernet PHY patch and installation procedure](Vitis/timestamp_v3_uart_off/phy/README.md)
+- [Latest build validation and exact artifact hashes](docs/2026-12-10-modified-hardware-validation.md)
+- [Phase 1 hardware behavior, register map and preparation](docs/phase1-asic-monitor-20261206.md)
 - [Current Vivado sources](Vivado/current_timestamp_v3/README.md)
-- [Current Vitis source](Vitis/timestamp_v3_uart_off/README.md)
-- [Native Qt6 GUI](GUI/cpp_qt6_realtime_v1/README.md)
+- [Current Vitis source and BSP patches](Vitis/timestamp_v3_uart_off/README.md)
+- [December 3 baseline architecture](docs/v3-architecture.md) and [baseline rebuild guide](docs/v3-rebuild.md) (historical; Phase 1 notes supersede changed details)
+- [Ethernet PHY patch](Vitis/timestamp_v3_uart_off/phy/README.md)
 - [Windows Ethernet setup](docs/windows-ethernet-setup.md)
 
-**Status:** synthesis, implementation, selected physical pin mapping/constant connectivity, specified timing, bitstream, XSA, compatible FSBL/app and Bootgen completed on the developer's Windows machine. Latest BOOT.BIN SHA256 D995DC34C3BEE532BA69987549D999A0B0BB501B33B26A98530557F67413A89D, local only. Latest SD deployment and physical tests remain pending. The PHY source patch is included; its runtime success is unverified. No new binaries are uploaded with this documentation update. Preserve known-good historical boot. Draft PR #6, not merged into main.
+Latest local BOOT.BIN SHA256: 88EC9D9CA9569A371AF3CF082CBFF8D8F2589B620ED6AD862D539264B497E5A9. Build and header checks passed; physical board acceptance pending. Generated bitstream, XSA, ELF, BOOT.BIN and BSP trees are not uploaded. See validation record for GUI collaborator commit. The previous stable branch is unchanged.
 
 ---
 

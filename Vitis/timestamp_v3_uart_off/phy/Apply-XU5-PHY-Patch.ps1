@@ -22,8 +22,12 @@ try {
     # The original unified diff has a different destination filename.
     $candidate = Join-Path $scratch "xemacpsif_physpeed_XU5_KSZ9031.c"
     Copy-Item -LiteralPath $driver -Destination $candidate
-    & git -C $scratch apply --no-index -p0 --whitespace=nowarn $localPatch
+    & git -c core.autocrlf=false -c core.eol=lf -C $scratch apply --no-index -p0 --whitespace=nowarn $localPatch
     if ($LASTEXITCODE -ne 0) { throw "Patch application failed" }
+    # Preserve all byte values while normalizing line endings as in the successful manual audit.
+    $latin1 = [Text.Encoding]::GetEncoding(28591)
+    $candidateText = $latin1.GetString([IO.File]::ReadAllBytes($candidate)).Replace("`r`n","`n")
+    [IO.File]::WriteAllBytes($candidate,$latin1.GetBytes($candidateText))
     if ((Get-FileHash -LiteralPath $candidate -Algorithm SHA256).Hash -ne $patched) { throw "Candidate hash mismatch" }
     Write-Host "PHY_PATCH_CANDIDATE_HASH_VERIFIED=$patched"
     if ($Install) {

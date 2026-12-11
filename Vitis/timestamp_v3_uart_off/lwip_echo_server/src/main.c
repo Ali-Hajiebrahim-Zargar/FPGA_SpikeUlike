@@ -4,7 +4,9 @@
  * All rights reserved.
  *
  * Modified for Mercury XU5 PE1 UDP -> AXI DMA MM2S -> PL CMD router test.
- * Debug version with Enclustra MacConfig_SgmiiPcs stub.
+ * Phase 1: existing UDP/DMA transport; GEM0 PHY skew configured in patched lwIP BSP.
+ * Diagnostic text is retained for development, but the UART-off BSP outbyte
+ * discards output characters. FPGA status replies are Ethernet telemetry.
  * Updated for AXIS_SPIKE_PROGRAMMER AXI-Lite configuration.
  * Updated for AXI DMA S2MM telemetry path.
  */

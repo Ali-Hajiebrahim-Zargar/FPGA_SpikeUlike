@@ -1,5 +1,7 @@
 # Mercury XU5 / PE1 — Timestamp V3 system architecture
 
+> **Historical December 3 baseline only.** For modified-hardware use [Phase 1 guide](phase1-asic-monitor-20261206.md) and [December 10 validation](2026-12-10-modified-hardware-validation.md). W10 is no longer constant high; AH13 is now debug input, PAER reset is 0x140A0203, and a fresh Vitis BSP is required with both patches.
+
 **Design baseline:** [3985082](https://github.com/Ali-Hajiebrahim-Zargar/FPGA_SpikeUlike/commit/3985082ef63e1cb5fd448845f54581374806ccff), built on Windows with Vivado/Vitis/Bootgen 2025.1, December 3, 2026. Target ME-XU5-5EV-2I-D12E, xczu5ev-sfvc784-2-i, Mercury+ PE1 carrier. The December image is a **build-validated hardware-test candidate**, not a hardware-certified release. See [validation and history](2026-12-03-build-validation.md) and [rebuild guide](v3-rebuild.md).
 
 ## 1. End-to-end architecture

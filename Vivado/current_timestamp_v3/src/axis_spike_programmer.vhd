@@ -1,3 +1,8 @@
+-- Phase 1: exact payload length, default 3371 chip bits + 8 marker bits.
+-- LATCH idles high, pulses low for 1 ms after shift/check. W10 bias output
+-- is sticky after a complete latch with valid marker; AXI reset does not clear it.
+-- A bad marker still permits a latch but cannot enable bias. Count tracks full
+-- latch pulses, including marker mismatch, rather than successful writes alone.
 LIBRARY IEEE;
 USE IEEE.STD_LOGIC_1164.ALL;
 USE IEEE.NUMERIC_STD.ALL;

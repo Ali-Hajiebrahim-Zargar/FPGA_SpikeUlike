@@ -24,7 +24,7 @@ try {
         $batch = Join-Path $Output ($t.Tb+'.tcl')
         $log = Join-Path $Output ($t.Tb+'.log')
         Set-Content -Encoding Ascii $batch @("run $($t.Time)",'quit')
-        Invoke-Xilinx 'xsim' @($t.Tb,'-tclbatch',$batch,'-log',$log)
+        Invoke-Xilinx 'xsim' @($t.Tb,'-tclbatch',($t.Tb+'.tcl'),'-log',($t.Tb+'.log'))
         if (!(Select-String -Path $log -SimpleMatch $t.Marker -Quiet)) { throw "Missing pass marker in $log" }
         if (Select-String -Path $log -Pattern '(?i)\b(Failure:|Fatal:|ERROR:)' -Quiet) { throw "Simulation error in $log" }
     }

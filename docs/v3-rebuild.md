@@ -1,5 +1,7 @@
 # Reproducing the December Timestamp V3 candidate
 
+> **Historical December 3 baseline only.** For modified-hardware use [Phase 1 guide](phase1-asic-monitor-20261206.md) and [December 10 validation](2026-12-10-modified-hardware-validation.md). W10 is no longer constant high; AH13 is now debug input, PAER reset is 0x140A0203, and a fresh Vitis BSP is required with both patches.
+
 Start with [architecture](v3-architecture.md), [build evidence](2026-12-03-build-validation.md) and [PHY driver](../Vitis/timestamp_v3_uart_off/phy/README.md). AMD Vivado/Vitis/Bootgen 2025.1 (Windows), Git, appropriate Zynq UltraScale+ device support and licenses. Use a short fresh path outside the source checkout. Do not delete the only source copy or golden boot image. At least 30 GB free disk is a conservative operational recommendation, not an official minimum.
 
 ## 1. Dependencies and source-first hardware build

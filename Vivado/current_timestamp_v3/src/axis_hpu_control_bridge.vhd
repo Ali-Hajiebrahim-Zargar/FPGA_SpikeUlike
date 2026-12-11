@@ -1,3 +1,8 @@
+-- Phase 1 local read-only offsets (not forwarded to native HPU):
+-- C0: synchronized debug bits 18:0; C4: four DAC activity bytes;
+-- C8: programmer flags/marker; CC: completed latch count; D0: 534D0001.
+-- Local writes return SLVERR. Separate reads are not atomic snapshots.
+-- All responses use the existing source 09 telemetry path, not UART.
 -- AXIS_HPU_CONTROL_BRIDGE
 --
 -- Converts the HPU command payload delivered by AXIS_CMD_PACKET_ROUTER
