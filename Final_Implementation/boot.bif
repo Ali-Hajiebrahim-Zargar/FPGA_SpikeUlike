@@ -1,0 +1,6 @@
+the_ROM_image:
+{
+    [bootloader, destination_cpu=a53-0] fsbl.elf
+    [destination_device=pl] Mercury_XU5_wrapper.bit
+    [destination_cpu=a53-0, exception_level=el-3] lwip_echo_server.elf
+}
