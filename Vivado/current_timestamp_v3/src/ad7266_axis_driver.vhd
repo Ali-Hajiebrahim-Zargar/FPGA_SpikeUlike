@@ -6,7 +6,9 @@ ENTITY AD7266_AXIS_DRIVER IS
     GENERIC (
         G_SPI_DIV_HALF      : POSITIVE := 4;
         G_ACQ_CYCLES        : NATURAL  := 16;
-        G_CHANNEL_COUNT     : POSITIVE := 6
+        G_CHANNEL_COUNT     : POSITIVE := 6;
+        G_FIFO_DEPTH : POSITIVE := 1024;
+        G_DEFAULT_PERIOD_CYCLES : POSITIVE := 1000
     );
     PORT (
         CLK_I               : IN  STD_LOGIC;
@@ -30,7 +32,18 @@ ENTITY AD7266_AXIS_DRIVER IS
 
         ACTIVE_MASK_O       : OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
         BUSY_O              : OUT STD_LOGIC;
-        SAMPLE_VALID_PULSE_O: OUT STD_LOGIC
+        SAMPLE_VALID_PULSE_O: OUT STD_LOGIC;
+
+        GLOBAL_TIME_I : IN STD_LOGIC_VECTOR(63 DOWNTO 0)
+            := (OTHERS => '0');
+
+        M_SAMPLE_TIME_O : OUT STD_LOGIC_VECTOR(63 DOWNTO 0);
+        M_SAMPLE_TIME_VALID_O : OUT STD_LOGIC;
+
+        FIFO_LEVEL_O : OUT STD_LOGIC_VECTOR(15 DOWNTO 0);
+        DROPPED_COUNT_O : OUT STD_LOGIC_VECTOR(31 DOWNTO 0);
+        PERIOD_CYCLES_O : OUT STD_LOGIC_VECTOR(31 DOWNTO 0);
+        CONFIG_ERROR_O : OUT STD_LOGIC
     );
 
 
@@ -60,239 +73,523 @@ ARCHITECTURE RTL OF AD7266_AXIS_DRIVER IS
         ST_IDLE,
         ST_ACQUIRE,
         ST_SCLK_LOW,
-        ST_SCLK_HIGH,
-        ST_PACKET_PREP,
-        ST_SEND
+        ST_SCLK_HIGH
     );
 
-    TYPE T_PACKET_ARRAY IS ARRAY (0 TO 5) OF STD_LOGIC_VECTOR(7 DOWNTO 0);
+    CONSTANT C_MIN_PERIOD : POSITIVE :=
+        G_ACQ_CYCLES + 32 * G_SPI_DIV_HALF + 2;
 
-    SIGNAL STATE_R              : T_STATE := ST_IDLE;
+    TYPE T_MEMORY IS ARRAY (0 TO G_FIFO_DEPTH-1)
+        OF STD_LOGIC_VECTOR(95 DOWNTO 0);
 
-    SIGNAL MASK_R               : STD_LOGIC_VECTOR(7 DOWNTO 0) := (OTHERS => '0');
-    SIGNAL CMD_FIRST_BYTE_R     : STD_LOGIC := '1';
+    SIGNAL MEM_R : T_MEMORY;
 
-    SIGNAL PAIR_IDX_R           : NATURAL RANGE 0 TO 5 := 0;
-    SIGNAL CURRENT_PAIR_R       : NATURAL RANGE 0 TO 5 := 0;
+    ATTRIBUTE ram_style : STRING;
+    ATTRIBUTE ram_style OF MEM_R : SIGNAL IS "block";
 
-    SIGNAL ACQ_COUNT_R          : NATURAL := 0;
-    SIGNAL DIV_COUNT_R          : NATURAL RANGE 0 TO G_SPI_DIV_HALF - 1 := 0;
-    SIGNAL BIT_COUNT_R          : NATURAL RANGE 0 TO 16 := 0;
+    SIGNAL STATE_R : T_STATE := ST_IDLE;
 
-    SIGNAL ADC_CS_R             : STD_LOGIC := '1';
-    SIGNAL ADC_SCLK_R           : STD_LOGIC := '0';
-    SIGNAL ADC_A_R              : STD_LOGIC_VECTOR(2 DOWNTO 0) := (OTHERS => '0');
+    SIGNAL MASK_R : STD_LOGIC_VECTOR(7 DOWNTO 0)
+        := (OTHERS => '0');
 
-    SIGNAL SHIFT_A_R            : STD_LOGIC_VECTOR(15 DOWNTO 0) := (OTHERS => '0');
-    SIGNAL SHIFT_B_R            : STD_LOGIC_VECTOR(15 DOWNTO 0) := (OTHERS => '0');
-    SIGNAL SAMPLE_A_R           : STD_LOGIC_VECTOR(11 DOWNTO 0) := (OTHERS => '0');
-    SIGNAL SAMPLE_B_R           : STD_LOGIC_VECTOR(11 DOWNTO 0) := (OTHERS => '0');
+    SIGNAL PERIOD_R : UNSIGNED(31 DOWNTO 0) :=
+        TO_UNSIGNED(G_DEFAULT_PERIOD_CYCLES,32);
 
-    SIGNAL PACKET_R             : T_PACKET_ARRAY := (OTHERS => (OTHERS => '0'));
-    SIGNAL SEND_INDEX_R         : NATURAL RANGE 0 TO 5 := 0;
+    SIGNAL WAIT_R : UNSIGNED(31 DOWNTO 0)
+        := (OTHERS => '0');
 
-    SIGNAL M_TVALID_R           : STD_LOGIC := '0';
-    SIGNAL M_TDATA_R            : STD_LOGIC_VECTOR(7 DOWNTO 0) := (OTHERS => '0');
-    SIGNAL M_TLAST_R            : STD_LOGIC := '0';
+    -- Atomic command configuration.
+    SIGNAL CMD_POS_R : NATURAL RANGE 0 TO 5 := 0;
 
-    SIGNAL SAMPLE_PULSE_R       : STD_LOGIC := '0';
+    SIGNAL CMD_MASK_R : STD_LOGIC_VECTOR(7 DOWNTO 0)
+        := (OTHERS => '0');
 
-    FUNCTION MASK_BIT_FOR_PAIR(PAIR : NATURAL) RETURN NATURAL IS
+    SIGNAL CMD_PERIOD_R : UNSIGNED(31 DOWNTO 0)
+        := (OTHERS => '0');
+
+    SIGNAL PENDING_R : STD_LOGIC := '0';
+
+    SIGNAL PENDING_MASK_R : STD_LOGIC_VECTOR(7 DOWNTO 0)
+        := (OTHERS => '0');
+
+    SIGNAL PENDING_PERIOD_R : UNSIGNED(31 DOWNTO 0)
+        := (OTHERS => '0');
+
+    SIGNAL CONFIG_ERROR_R : STD_LOGIC := '0';
+
+    SIGNAL PAIR_IDX_R : NATURAL RANGE 0 TO 5 := 0;
+    SIGNAL CURRENT_PAIR_R : NATURAL RANGE 0 TO 5 := 0;
+
+    SIGNAL ACQ_COUNT_R : NATURAL RANGE 0 TO G_ACQ_CYCLES := 0;
+
+    SIGNAL DIV_COUNT_R :
+        NATURAL RANGE 0 TO G_SPI_DIV_HALF-1 := 0;
+
+    SIGNAL BIT_COUNT_R : NATURAL RANGE 0 TO 15 := 0;
+
+    SIGNAL ADC_CS_R : STD_LOGIC := '1';
+    SIGNAL ADC_SCLK_R : STD_LOGIC := '0';
+
+    SIGNAL ADC_A_R : STD_LOGIC_VECTOR(2 DOWNTO 0)
+        := (OTHERS => '0');
+
+    SIGNAL SHIFT_A_R : STD_LOGIC_VECTOR(15 DOWNTO 0)
+        := (OTHERS => '0');
+
+    SIGNAL SHIFT_B_R : STD_LOGIC_VECTOR(15 DOWNTO 0)
+        := (OTHERS => '0');
+
+    SIGNAL CAPTURE_TIME_R : STD_LOGIC_VECTOR(63 DOWNTO 0)
+        := (OTHERS => '0');
+
+    SIGNAL SAMPLE_PULSE_R : STD_LOGIC := '0';
+
+    SIGNAL WR_R : NATURAL RANGE 0 TO G_FIFO_DEPTH-1 := 0;
+    SIGNAL RD_R : NATURAL RANGE 0 TO G_FIFO_DEPTH-1 := 0;
+    SIGNAL COUNT_R : NATURAL RANGE 0 TO G_FIFO_DEPTH := 0;
+
+    SIGNAL DROP_R : UNSIGNED(31 DOWNTO 0)
+        := (OTHERS => '0');
+
+    -- Output staging register is independent of FIFO memory.
+    SIGNAL OUT_WORD_R : STD_LOGIC_VECTOR(95 DOWNTO 0)
+        := (OTHERS => '0');
+
+    SIGNAL OUT_VALID_R : STD_LOGIC := '0';
+    SIGNAL OUT_INDEX_R : NATURAL RANGE 0 TO 5 := 0;
+
+    FUNCTION NEXT_PTR(P : NATURAL) RETURN NATURAL IS
     BEGIN
-        RETURN 7 - PAIR;
+        IF P = G_FIFO_DEPTH-1 THEN
+            RETURN 0;
+        ELSE
+            RETURN P+1;
+        END IF;
     END FUNCTION;
 
-    FUNCTION CHANNEL_A_FOR_PAIR(PAIR : NATURAL) RETURN STD_LOGIC_VECTOR IS
-    BEGIN
-        RETURN STD_LOGIC_VECTOR(TO_UNSIGNED(PAIR + 1, 8));
-    END FUNCTION;
-
-    FUNCTION CHANNEL_B_FOR_PAIR(PAIR : NATURAL) RETURN STD_LOGIC_VECTOR IS
-    BEGIN
-        RETURN STD_LOGIC_VECTOR(TO_UNSIGNED(PAIR + 7, 8));
-    END FUNCTION;
-
-    FUNCTION NEXT_ENABLED_PAIR(
-        MASK_IN     : STD_LOGIC_VECTOR(7 DOWNTO 0);
-        START_PAIR  : NATURAL
+    FUNCTION NEXT_PAIR(
+        M : STD_LOGIC_VECTOR(7 DOWNTO 0);
+        START_PAIR : NATURAL
     ) RETURN NATURAL IS
-        VARIABLE IDX_V : NATURAL RANGE 0 TO 5;
+        VARIABLE IDX : NATURAL RANGE 0 TO 5;
     BEGIN
-        FOR OFFSET IN 0 TO 5 LOOP
-            IDX_V := (START_PAIR + OFFSET) MOD 6;
-            IF MASK_IN(MASK_BIT_FOR_PAIR(IDX_V)) = '1' THEN
-                RETURN IDX_V;
+        FOR K IN 0 TO 5 LOOP
+            IDX := (START_PAIR+K) MOD 6;
+            IF M(7-IDX) = '1' THEN
+                RETURN IDX;
             END IF;
         END LOOP;
-
         RETURN START_PAIR;
-    END FUNCTION;
-
-    FUNCTION ANY_ENABLED(MASK_IN : STD_LOGIC_VECTOR(7 DOWNTO 0)) RETURN BOOLEAN IS
-    BEGIN
-        RETURN (MASK_IN(7 DOWNTO 2) /= "000000");
     END FUNCTION;
 
 BEGIN
 
-    S_CMD_TREADY_O       <= '1';
+    ASSERT G_CHANNEL_COUNT = 6
+        REPORT "AD7266 requires six channel pairs"
+        SEVERITY FAILURE;
 
-    M_AXIS_TDATA_O       <= M_TDATA_R;
-    M_AXIS_TVALID_O      <= M_TVALID_R;
-    M_AXIS_TLAST_O       <= M_TLAST_R;
+    ASSERT G_FIFO_DEPTH <= 65535
+        REPORT "FIFO depth exceeds level output width"
+        SEVERITY FAILURE;
 
-    ADC_CS_O             <= ADC_CS_R;
-    ADC_SCLK_O           <= ADC_SCLK_R;
-    ADC_A_O              <= ADC_A_R;
+    ASSERT G_DEFAULT_PERIOD_CYCLES >= C_MIN_PERIOD
+        REPORT "Default ADC period is too short"
+        SEVERITY FAILURE;
 
-    ACTIVE_MASK_O        <= MASK_R;
-    BUSY_O               <= '0' WHEN STATE_R = ST_IDLE ELSE '1';
+    S_CMD_TREADY_O <= NOT PENDING_R
+        WHEN RST_I = '0' ELSE '0';
+
+    ADC_CS_O <= ADC_CS_R;
+    ADC_SCLK_O <= ADC_SCLK_R;
+    ADC_A_O <= ADC_A_R;
+
+    ACTIVE_MASK_O <= MASK_R;
+
+    BUSY_O <= '0' WHEN STATE_R = ST_IDLE ELSE '1';
+
     SAMPLE_VALID_PULSE_O <= SAMPLE_PULSE_R;
 
-    PROCESS (CLK_I)
-        VARIABLE NEXT_PAIR_V : NATURAL RANGE 0 TO 5;
+    FIFO_LEVEL_O <= STD_LOGIC_VECTOR(
+        TO_UNSIGNED(COUNT_R,16)
+    );
+
+    DROPPED_COUNT_O <= STD_LOGIC_VECTOR(DROP_R);
+    PERIOD_CYCLES_O <= STD_LOGIC_VECTOR(PERIOD_R);
+    CONFIG_ERROR_O <= CONFIG_ERROR_R;
+
+    M_AXIS_TVALID_O <= OUT_VALID_R;
+    M_SAMPLE_TIME_O <= OUT_WORD_R(95 DOWNTO 32);
+    M_SAMPLE_TIME_VALID_O <= OUT_VALID_R;
+
+    M_AXIS_TLAST_O <= '1'
+        WHEN OUT_VALID_R = '1' AND OUT_INDEX_R = 5
+        ELSE '0';
+
+    WITH OUT_INDEX_R SELECT M_AXIS_TDATA_O <=
+
+        STD_LOGIC_VECTOR(
+            UNSIGNED(OUT_WORD_R(31 DOWNTO 24)) + 1
+        ) WHEN 0,
+
+        "0000" & OUT_WORD_R(23 DOWNTO 20) WHEN 1,
+
+        OUT_WORD_R(19 DOWNTO 12) WHEN 2,
+
+        STD_LOGIC_VECTOR(
+            UNSIGNED(OUT_WORD_R(31 DOWNTO 24)) + 7
+        ) WHEN 3,
+
+        "0000" & OUT_WORD_R(11 DOWNTO 8) WHEN 4,
+
+        OUT_WORD_R(7 DOWNTO 0) WHEN OTHERS;
+
+    PROCESS(CLK_I)
+
+        VARIABLE PUSH_V : BOOLEAN;
+        VARIABLE POP_V : BOOLEAN;
+
+        VARIABLE PAIR_V : NATURAL RANGE 0 TO 5;
+
+        VARIABLE NEW_PERIOD_V : UNSIGNED(31 DOWNTO 0);
+
     BEGIN
+
         IF RISING_EDGE(CLK_I) THEN
+
             IF RST_I = '1' THEN
-                STATE_R          <= ST_IDLE;
-                MASK_R           <= (OTHERS => '0');
-                CMD_FIRST_BYTE_R <= '1';
-                PAIR_IDX_R       <= 0;
-                CURRENT_PAIR_R   <= 0;
-                ACQ_COUNT_R      <= 0;
-                DIV_COUNT_R      <= 0;
-                BIT_COUNT_R      <= 0;
-                ADC_CS_R         <= '1';
-                ADC_SCLK_R       <= '0';
-                ADC_A_R          <= (OTHERS => '0');
-                SHIFT_A_R        <= (OTHERS => '0');
-                SHIFT_B_R        <= (OTHERS => '0');
-                SAMPLE_A_R       <= (OTHERS => '0');
-                SAMPLE_B_R       <= (OTHERS => '0');
-                PACKET_R         <= (OTHERS => (OTHERS => '0'));
-                SEND_INDEX_R     <= 0;
-                M_TVALID_R       <= '0';
-                M_TDATA_R        <= (OTHERS => '0');
-                M_TLAST_R        <= '0';
-                SAMPLE_PULSE_R   <= '0';
-            ELSE
+
+                STATE_R <= ST_IDLE;
+
+                MASK_R <= (OTHERS => '0');
+
+                PERIOD_R <= TO_UNSIGNED(
+                    G_DEFAULT_PERIOD_CYCLES,32
+                );
+
+                WAIT_R <= (OTHERS => '0');
+
+                CMD_POS_R <= 0;
+                CMD_MASK_R <= (OTHERS => '0');
+                CMD_PERIOD_R <= (OTHERS => '0');
+
+                PENDING_R <= '0';
+                PENDING_MASK_R <= (OTHERS => '0');
+                PENDING_PERIOD_R <= (OTHERS => '0');
+
+                CONFIG_ERROR_R <= '0';
+
+                PAIR_IDX_R <= 0;
+                CURRENT_PAIR_R <= 0;
+
+                ACQ_COUNT_R <= 0;
+                DIV_COUNT_R <= 0;
+                BIT_COUNT_R <= 0;
+
+                ADC_CS_R <= '1';
+                ADC_SCLK_R <= '0';
+                ADC_A_R <= (OTHERS => '0');
+
+                SHIFT_A_R <= (OTHERS => '0');
+                SHIFT_B_R <= (OTHERS => '0');
+
+                CAPTURE_TIME_R <= (OTHERS => '0');
                 SAMPLE_PULSE_R <= '0';
 
-                IF S_CMD_TVALID_I = '1' THEN
-                    IF CMD_FIRST_BYTE_R = '1' THEN
-                        MASK_R <= S_CMD_TDATA_I AND X"FC";
-                    END IF;
+                WR_R <= 0;
+                RD_R <= 0;
+                COUNT_R <= 0;
+                DROP_R <= (OTHERS => '0');
 
-                    IF S_CMD_TLAST_I = '1' THEN
-                        CMD_FIRST_BYTE_R <= '1';
-                    ELSE
-                        CMD_FIRST_BYTE_R <= '0';
-                    END IF;
+                OUT_WORD_R <= (OTHERS => '0');
+                OUT_VALID_R <= '0';
+                OUT_INDEX_R <= 0;
+
+            ELSE
+
+                PUSH_V := FALSE;
+                POP_V := FALSE;
+                SAMPLE_PULSE_R <= '0';
+
+                -- Command parser.
+                -- Accept exactly one or five bytes.
+
+                IF S_CMD_TVALID_I = '1' AND
+                   PENDING_R = '0' THEN
+
+                    CASE CMD_POS_R IS
+
+                        WHEN 0 =>
+
+                            CMD_MASK_R <=
+                                S_CMD_TDATA_I AND X"FC";
+
+                            CMD_PERIOD_R <=
+                                (OTHERS => '0');
+
+                            IF S_CMD_TLAST_I = '1' THEN
+
+                                PENDING_MASK_R <=
+                                    S_CMD_TDATA_I AND X"FC";
+
+                                PENDING_PERIOD_R <= PERIOD_R;
+                                PENDING_R <= '1';
+
+                            ELSE
+
+                                CMD_POS_R <= 1;
+
+                            END IF;
+
+                        WHEN 1 TO 4 =>
+
+                            NEW_PERIOD_V :=
+                                CMD_PERIOD_R(23 DOWNTO 0) &
+                                UNSIGNED(S_CMD_TDATA_I);
+
+                            CMD_PERIOD_R <= NEW_PERIOD_V;
+
+                            IF S_CMD_TLAST_I = '1' THEN
+
+                                IF CMD_POS_R = 4 AND
+                                   NEW_PERIOD_V >=
+                                   TO_UNSIGNED(C_MIN_PERIOD,32)
+                                THEN
+
+                                    PENDING_MASK_R <=
+                                        CMD_MASK_R;
+
+                                    PENDING_PERIOD_R <=
+                                        NEW_PERIOD_V;
+
+                                    PENDING_R <= '1';
+
+                                ELSE
+
+                                    CONFIG_ERROR_R <= '1';
+
+                                END IF;
+
+                                CMD_POS_R <= 0;
+
+                            ELSIF CMD_POS_R = 4 THEN
+
+                                CONFIG_ERROR_R <= '1';
+                                CMD_POS_R <= 5;
+
+                            ELSE
+
+                                CMD_POS_R <= CMD_POS_R+1;
+
+                            END IF;
+
+                        WHEN OTHERS =>
+
+                            -- Discard malformed frame tail.
+                            IF S_CMD_TLAST_I = '1' THEN
+                                CMD_POS_R <= 0;
+                            END IF;
+
+                    END CASE;
+
+                END IF;
+
+                -- Free-running conversion interval.
+
+                IF WAIT_R /= 0 THEN
+                    WAIT_R <= WAIT_R-1;
                 END IF;
 
                 CASE STATE_R IS
-                    WHEN ST_IDLE =>
-                        ADC_CS_R    <= '1';
-                        ADC_SCLK_R  <= '0';
-                        M_TVALID_R  <= '0';
-                        M_TLAST_R   <= '0';
-                        DIV_COUNT_R <= 0;
-                        BIT_COUNT_R <= 0;
 
-                        IF ANY_ENABLED(MASK_R) THEN
-                            NEXT_PAIR_V    := NEXT_ENABLED_PAIR(MASK_R, PAIR_IDX_R);
-                            CURRENT_PAIR_R <= NEXT_PAIR_V;
-                            ADC_A_R        <= STD_LOGIC_VECTOR(TO_UNSIGNED(NEXT_PAIR_V, 3));
-                            ACQ_COUNT_R    <= 0;
-                            STATE_R        <= ST_ACQUIRE;
+                    WHEN ST_IDLE =>
+
+                        ADC_CS_R <= '1';
+                        ADC_SCLK_R <= '0';
+
+                        IF PENDING_R = '1' THEN
+
+                            -- Apply new settings only
+                            -- between conversions.
+
+                            MASK_R <= PENDING_MASK_R;
+                            PERIOD_R <= PENDING_PERIOD_R;
+
+                            PENDING_R <= '0';
+                            PAIR_IDX_R <= 0;
+
+                            WAIT_R <= (OTHERS => '0');
+
+                        ELSIF MASK_R(7 DOWNTO 2) /= "000000"
+                              AND WAIT_R = 0 THEN
+
+                            PAIR_V :=
+                                NEXT_PAIR(MASK_R,PAIR_IDX_R);
+
+                            CURRENT_PAIR_R <= PAIR_V;
+
+                            ADC_A_R <= STD_LOGIC_VECTOR(
+                                TO_UNSIGNED(PAIR_V,3)
+                            );
+
+                            ACQ_COUNT_R <= 0;
+                            WAIT_R <= PERIOD_R-1;
+                            STATE_R <= ST_ACQUIRE;
+
                         END IF;
 
                     WHEN ST_ACQUIRE =>
-                        ADC_CS_R   <= '1';
-                        ADC_SCLK_R <= '0';
 
-                        IF ACQ_COUNT_R >= G_ACQ_CYCLES THEN
-                            ADC_CS_R    <= '0';
+                        IF ACQ_COUNT_R = G_ACQ_CYCLES THEN
+
+                            ADC_CS_R <= '0';
+
+                            -- Conversion start / aperture.
+                            CAPTURE_TIME_R <= GLOBAL_TIME_I;
+
                             DIV_COUNT_R <= 0;
                             BIT_COUNT_R <= 0;
-                            SHIFT_A_R   <= (OTHERS => '0');
-                            SHIFT_B_R   <= (OTHERS => '0');
-                            STATE_R     <= ST_SCLK_LOW;
+
+                            SHIFT_A_R <= (OTHERS => '0');
+                            SHIFT_B_R <= (OTHERS => '0');
+
+                            STATE_R <= ST_SCLK_LOW;
+
                         ELSE
-                            ACQ_COUNT_R <= ACQ_COUNT_R + 1;
+
+                            ACQ_COUNT_R <= ACQ_COUNT_R+1;
+
                         END IF;
 
                     WHEN ST_SCLK_LOW =>
-                        ADC_SCLK_R <= '0';
 
-                        IF DIV_COUNT_R = G_SPI_DIV_HALF - 1 THEN
+                        IF DIV_COUNT_R = G_SPI_DIV_HALF-1 THEN
+
                             DIV_COUNT_R <= 0;
-                            ADC_SCLK_R  <= '1';
-                            SHIFT_A_R   <= SHIFT_A_R(14 DOWNTO 0) & ADC_DOUTA_I;
-                            SHIFT_B_R   <= SHIFT_B_R(14 DOWNTO 0) & ADC_DOUTB_I;
-                            STATE_R     <= ST_SCLK_HIGH;
+                            ADC_SCLK_R <= '1';
+
+                            SHIFT_A_R <=
+                                SHIFT_A_R(14 DOWNTO 0) &
+                                ADC_DOUTA_I;
+
+                            SHIFT_B_R <=
+                                SHIFT_B_R(14 DOWNTO 0) &
+                                ADC_DOUTB_I;
+
+                            STATE_R <= ST_SCLK_HIGH;
+
                         ELSE
-                            DIV_COUNT_R <= DIV_COUNT_R + 1;
+
+                            DIV_COUNT_R <= DIV_COUNT_R+1;
+
                         END IF;
 
                     WHEN ST_SCLK_HIGH =>
-                        ADC_SCLK_R <= '1';
 
-                        IF DIV_COUNT_R = G_SPI_DIV_HALF - 1 THEN
+                        IF DIV_COUNT_R = G_SPI_DIV_HALF-1 THEN
+
                             DIV_COUNT_R <= 0;
-                            ADC_SCLK_R  <= '0';
+                            ADC_SCLK_R <= '0';
 
                             IF BIT_COUNT_R = 15 THEN
-                                ADC_CS_R       <= '1';
-                                SAMPLE_A_R     <= SHIFT_A_R(13 DOWNTO 2);
-                                SAMPLE_B_R     <= SHIFT_B_R(13 DOWNTO 2);
+
+                                ADC_CS_R <= '1';
                                 SAMPLE_PULSE_R <= '1';
-                                STATE_R        <= ST_PACKET_PREP;
-                            ELSE
-                                BIT_COUNT_R <= BIT_COUNT_R + 1;
-                                STATE_R     <= ST_SCLK_LOW;
-                            END IF;
-                        ELSE
-                            DIV_COUNT_R <= DIV_COUNT_R + 1;
-                        END IF;
 
-                    WHEN ST_PACKET_PREP =>
-                        PACKET_R(0)  <= CHANNEL_A_FOR_PAIR(CURRENT_PAIR_R);
-                        PACKET_R(1)  <= "0000" & SAMPLE_A_R(11 DOWNTO 8);
-                        PACKET_R(2)  <= SAMPLE_A_R(7 DOWNTO 0);
-                        PACKET_R(3)  <= CHANNEL_B_FOR_PAIR(CURRENT_PAIR_R);
-                        PACKET_R(4)  <= "0000" & SAMPLE_B_R(11 DOWNTO 8);
-                        PACKET_R(5)  <= SAMPLE_B_R(7 DOWNTO 0);
+                                -- Sample acquisition never
+                                -- waits for telemetry.
 
-                        SEND_INDEX_R <= 0;
-                        M_TDATA_R    <= CHANNEL_A_FOR_PAIR(CURRENT_PAIR_R);
-                        M_TVALID_R   <= '1';
-                        M_TLAST_R    <= '0';
-                        STATE_R      <= ST_SEND;
+                                IF COUNT_R < G_FIFO_DEPTH THEN
 
-                    WHEN ST_SEND =>
-                        IF M_TVALID_R = '1' AND M_AXIS_TREADY_I = '1' THEN
-                            IF SEND_INDEX_R = 5 THEN
-                                M_TVALID_R <= '0';
-                                M_TLAST_R  <= '0';
-                                PAIR_IDX_R <= (CURRENT_PAIR_R + 1) MOD 6;
-                                STATE_R    <= ST_IDLE;
-                            ELSE
-                                SEND_INDEX_R <= SEND_INDEX_R + 1;
-                                M_TDATA_R    <= PACKET_R(SEND_INDEX_R + 1);
-                                IF SEND_INDEX_R = 4 THEN
-                                    M_TLAST_R <= '1';
+                                    MEM_R(WR_R) <=
+                                        CAPTURE_TIME_R &
+                                        STD_LOGIC_VECTOR(
+                                            TO_UNSIGNED(
+                                                CURRENT_PAIR_R,8
+                                            )
+                                        ) &
+                                        SHIFT_A_R(13 DOWNTO 2) &
+                                        SHIFT_B_R(13 DOWNTO 2);
+
+                                    WR_R <= NEXT_PTR(WR_R);
+                                    PUSH_V := TRUE;
+
                                 ELSE
-                                    M_TLAST_R <= '0';
+
+                                    -- Drop newest sample pair.
+                                    -- Saturate the loss counter.
+
+                                    IF DROP_R /= X"FFFFFFFF" THEN
+                                        DROP_R <= DROP_R+1;
+                                    END IF;
+
                                 END IF;
+
+                                PAIR_IDX_R <=
+                                    (CURRENT_PAIR_R+1) MOD 6;
+
+                                STATE_R <= ST_IDLE;
+
+                            ELSE
+
+                                BIT_COUNT_R <= BIT_COUNT_R+1;
+                                STATE_R <= ST_SCLK_LOW;
+
                             END IF;
+
+                        ELSE
+
+                            DIV_COUNT_R <= DIV_COUNT_R+1;
+
                         END IF;
 
-                    WHEN OTHERS =>
-                        STATE_R <= ST_IDLE;
                 END CASE;
+
+                -- Independent FIFO read and AXI serializer.
+                -- No memory reset: permit BRAM inference.
+
+                IF OUT_VALID_R = '0' THEN
+
+                    IF COUNT_R > 0 THEN
+
+                        OUT_WORD_R <= MEM_R(RD_R);
+                        RD_R <= NEXT_PTR(RD_R);
+
+                        OUT_INDEX_R <= 0;
+                        OUT_VALID_R <= '1';
+
+                        POP_V := TRUE;
+
+                    END IF;
+
+                ELSIF M_AXIS_TREADY_I = '1' THEN
+
+                    IF OUT_INDEX_R = 5 THEN
+
+                        OUT_VALID_R <= '0';
+                        OUT_INDEX_R <= 0;
+
+                    ELSE
+
+                        OUT_INDEX_R <= OUT_INDEX_R+1;
+
+                    END IF;
+
+                END IF;
+
+                IF PUSH_V AND NOT POP_V THEN
+
+                    COUNT_R <= COUNT_R+1;
+
+                ELSIF POP_V AND NOT PUSH_V THEN
+
+                    COUNT_R <= COUNT_R-1;
+
+                END IF;
+
             END IF;
+
         END IF;
+
     END PROCESS;
 
 END ARCHITECTURE RTL;

@@ -963,14 +963,16 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_pins axis_telemetry_data_manager_0/S_ADC2_TVALID_I]
   connect_bd_net -net ad7266_adc2_driver_S_CMD_TREADY_O  [get_bd_pins ad7266_adc2_driver/S_CMD_TREADY_O] \
   [get_bd_pins axis_cmd_packet_router_0/M_ADC2_TREADY]
-  connect_bd_net -net ad7266_adc3_driver_ACTIVE_MASK_O  [get_bd_pins ad7266_adc3_driver/ACTIVE_MASK_O]
+  connect_bd_net -net ad7266_adc3_driver_ACTIVE_MASK_O  [get_bd_pins ad7266_adc3_driver/ACTIVE_MASK_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC3_MASK_I]
   connect_bd_net -net ad7266_adc3_driver_ADC_A_O  [get_bd_pins ad7266_adc3_driver/ADC_A_O] \
   [get_bd_ports ADC3_A]
   connect_bd_net -net ad7266_adc3_driver_ADC_CS_O  [get_bd_pins ad7266_adc3_driver/ADC_CS_O] \
   [get_bd_ports ADC3_CS]
   connect_bd_net -net ad7266_adc3_driver_ADC_SCLK_O  [get_bd_pins ad7266_adc3_driver/ADC_SCLK_O] \
   [get_bd_ports ADC3_SCLK]
-  connect_bd_net -net ad7266_adc3_driver_BUSY_O  [get_bd_pins ad7266_adc3_driver/BUSY_O]
+  connect_bd_net -net ad7266_adc3_driver_BUSY_O  [get_bd_pins ad7266_adc3_driver/BUSY_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC3_BUSY_I]
   connect_bd_net -net ad7266_adc3_driver_M_AXIS_TDATA_O  [get_bd_pins ad7266_adc3_driver/M_AXIS_TDATA_O] \
   [get_bd_pins axis_telemetry_data_manager_0/S_ADC3_TDATA_I]
   connect_bd_net -net ad7266_adc3_driver_M_AXIS_TLAST_O  [get_bd_pins ad7266_adc3_driver/M_AXIS_TLAST_O] \
@@ -1135,23 +1137,20 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_pins ddr4/c0_ddr4_aresetn]
   connect_bd_net -net ddr4_sys_rst_peripheral_reset  [get_bd_pins ddr4_sys_rst/peripheral_reset] \
   [get_bd_pins ddr4/sys_rst]
-  connect_bd_net -net dm_const_zero_1_dout  [get_bd_pins dm_const_zero_1/dout] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TVALID_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TLAST_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TVALID_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TLAST_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TVALID_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TLAST_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TVALID_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TLAST_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TIME_VALID_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TIME_VALID_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TIME_VALID_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TIME_VALID_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_ADC1_TIME_VALID_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_ADC2_TIME_VALID_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_ADC3_TIME_VALID_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_ADC4_TIME_VALID_I]
+  connect_bd_net -net dm_const_zero_1_dout \
+    [get_bd_pins dm_const_zero_1/dout] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TVALID_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TLAST_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TVALID_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TLAST_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TVALID_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TLAST_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TVALID_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TLAST_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TIME_VALID_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TIME_VALID_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TIME_VALID_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TIME_VALID_I]
   connect_bd_net -net dm_const_zero_8_dout  [get_bd_pins dm_const_zero_8/dout] \
   [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TDATA_I] \
   [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TDATA_I] \
@@ -1160,7 +1159,11 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   connect_bd_net -net global_timestamp_64_0_TIME_O \
     [get_bd_pins global_timestamp_64_0/TIME_O] \
     [get_bd_pins axis_telemetry_data_manager_0/TIME_I] \
-    [get_bd_pins hpu_core_0/GlobalTime_i]
+    [get_bd_pins hpu_core_0/GlobalTime_i] \
+    [get_bd_pins ad7266_adc1_driver/GLOBAL_TIME_I] \
+    [get_bd_pins ad7266_adc2_driver/GLOBAL_TIME_I] \
+    [get_bd_pins ad7266_adc3_driver/GLOBAL_TIME_I] \
+    [get_bd_pins ad7266_adc4_driver/GLOBAL_TIME_I]
 
   connect_bd_net -net hpu_event_time \
     [get_bd_pins hpu_core_0/EventTime_o] \
@@ -1178,15 +1181,12 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
     [get_bd_pins hpu_telemetry_adapter_0/M_EVENT_TIME_VALID] \
     [get_bd_pins axis_telemetry_data_manager_0/S_HPU_TIME_VALID_I]
 
-  connect_bd_net -net dm_const_zero_64_dout [get_bd_pins dm_const_zero_64/dout] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TIME_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TIME_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TIME_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TIME_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_ADC1_TIME_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_ADC2_TIME_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_ADC3_TIME_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_ADC4_TIME_I]
+  connect_bd_net -net dm_const_zero_64_dout \
+    [get_bd_pins dm_const_zero_64/dout] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TIME_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TIME_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TIME_I] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TIME_I]
   connect_bd_net -net hpu_axis_zero_1_dout  [get_bd_pins hpu_axis_zero_1/dout] \
   [get_bd_pins hpu_core_0/S_AXIS_TVALID] \
   [get_bd_pins hpu_core_0/S_AXIS_TLAST]
@@ -1263,6 +1263,126 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_pins ps_sys_rst/ext_reset_in] \
   [get_bd_pins ddr4_sys_rst/ext_reset_in] \
   [get_bd_pins clk_wiz_gmii2rgmii/resetn]
+
+  connect_bd_net -net adc1_sample_time \
+    [get_bd_pins ad7266_adc1_driver/M_SAMPLE_TIME_O] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_ADC1_TIME_I]
+
+  connect_bd_net -net adc1_sample_time_valid \
+    [get_bd_pins ad7266_adc1_driver/M_SAMPLE_TIME_VALID_O] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_ADC1_TIME_VALID_I]
+
+  connect_bd_net -net adc2_sample_time \
+    [get_bd_pins ad7266_adc2_driver/M_SAMPLE_TIME_O] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_ADC2_TIME_I]
+
+  connect_bd_net -net adc2_sample_time_valid \
+    [get_bd_pins ad7266_adc2_driver/M_SAMPLE_TIME_VALID_O] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_ADC2_TIME_VALID_I]
+
+  connect_bd_net -net adc3_sample_time \
+    [get_bd_pins ad7266_adc3_driver/M_SAMPLE_TIME_O] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_ADC3_TIME_I]
+
+  connect_bd_net -net adc3_sample_time_valid \
+    [get_bd_pins ad7266_adc3_driver/M_SAMPLE_TIME_VALID_O] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_ADC3_TIME_VALID_I]
+
+  connect_bd_net -net adc4_sample_time \
+    [get_bd_pins ad7266_adc4_driver/M_SAMPLE_TIME_O] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_ADC4_TIME_I]
+
+  connect_bd_net -net adc4_sample_time_valid \
+    [get_bd_pins ad7266_adc4_driver/M_SAMPLE_TIME_VALID_O] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_ADC4_TIME_VALID_I]
+
+  connect_bd_net -net adc1_status_active_mask_o \
+    [get_bd_pins ad7266_adc1_driver/ACTIVE_MASK_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC1_MASK_I]
+
+  connect_bd_net -net adc1_status_busy_o \
+    [get_bd_pins ad7266_adc1_driver/BUSY_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC1_BUSY_I]
+
+  connect_bd_net -net adc1_status_config_error_o \
+    [get_bd_pins ad7266_adc1_driver/CONFIG_ERROR_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC1_ERROR_I]
+
+  connect_bd_net -net adc1_status_fifo_level_o \
+    [get_bd_pins ad7266_adc1_driver/FIFO_LEVEL_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC1_LEVEL_I]
+
+  connect_bd_net -net adc1_status_period_cycles_o \
+    [get_bd_pins ad7266_adc1_driver/PERIOD_CYCLES_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC1_PERIOD_I]
+
+  connect_bd_net -net adc1_status_dropped_count_o \
+    [get_bd_pins ad7266_adc1_driver/DROPPED_COUNT_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC1_DROPPED_I]
+
+  connect_bd_net -net adc2_status_active_mask_o \
+    [get_bd_pins ad7266_adc2_driver/ACTIVE_MASK_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC2_MASK_I]
+
+  connect_bd_net -net adc2_status_busy_o \
+    [get_bd_pins ad7266_adc2_driver/BUSY_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC2_BUSY_I]
+
+  connect_bd_net -net adc2_status_config_error_o \
+    [get_bd_pins ad7266_adc2_driver/CONFIG_ERROR_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC2_ERROR_I]
+
+  connect_bd_net -net adc2_status_fifo_level_o \
+    [get_bd_pins ad7266_adc2_driver/FIFO_LEVEL_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC2_LEVEL_I]
+
+  connect_bd_net -net adc2_status_period_cycles_o \
+    [get_bd_pins ad7266_adc2_driver/PERIOD_CYCLES_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC2_PERIOD_I]
+
+  connect_bd_net -net adc2_status_dropped_count_o \
+    [get_bd_pins ad7266_adc2_driver/DROPPED_COUNT_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC2_DROPPED_I]
+
+  connect_bd_net -net adc3_status_config_error_o \
+    [get_bd_pins ad7266_adc3_driver/CONFIG_ERROR_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC3_ERROR_I]
+
+  connect_bd_net -net adc3_status_fifo_level_o \
+    [get_bd_pins ad7266_adc3_driver/FIFO_LEVEL_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC3_LEVEL_I]
+
+  connect_bd_net -net adc3_status_period_cycles_o \
+    [get_bd_pins ad7266_adc3_driver/PERIOD_CYCLES_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC3_PERIOD_I]
+
+  connect_bd_net -net adc3_status_dropped_count_o \
+    [get_bd_pins ad7266_adc3_driver/DROPPED_COUNT_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC3_DROPPED_I]
+
+  connect_bd_net -net adc4_status_active_mask_o \
+    [get_bd_pins ad7266_adc4_driver/ACTIVE_MASK_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC4_MASK_I]
+
+  connect_bd_net -net adc4_status_busy_o \
+    [get_bd_pins ad7266_adc4_driver/BUSY_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC4_BUSY_I]
+
+  connect_bd_net -net adc4_status_config_error_o \
+    [get_bd_pins ad7266_adc4_driver/CONFIG_ERROR_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC4_ERROR_I]
+
+  connect_bd_net -net adc4_status_fifo_level_o \
+    [get_bd_pins ad7266_adc4_driver/FIFO_LEVEL_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC4_LEVEL_I]
+
+  connect_bd_net -net adc4_status_period_cycles_o \
+    [get_bd_pins ad7266_adc4_driver/PERIOD_CYCLES_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC4_PERIOD_I]
+
+  connect_bd_net -net adc4_status_dropped_count_o \
+    [get_bd_pins ad7266_adc4_driver/DROPPED_COUNT_O] \
+    [get_bd_pins hpu_control_bridge_0/ADC4_DROPPED_I]
 
   # Create address segments
   assign_bd_address -offset 0x80020000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e/Data] [get_bd_addr_segs axi_dma_cmd/S_AXI_LITE/Reg] -force
