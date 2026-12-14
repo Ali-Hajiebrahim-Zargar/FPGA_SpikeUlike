@@ -46,7 +46,7 @@ if { [string first $scripts_vivado_version $current_vivado_version] == -1 } {
 
 # The design that will be created by this Tcl script contains the following 
 # module references:
-# AXIS_CMD_PACKET_ROUTER, AXIS_SPIKE_PROGRAMMER, FPGA_TIMESTAMP_TIMER_16, AXIS_TELEMETRY_DATA_MANAGER, AD7266_AXIS_DRIVER, AD7266_AXIS_DRIVER, AD7266_AXIS_DRIVER, AD7266_AXIS_DRIVER, axis_dac8568_waveform_driver, axis_dac8568_waveform_driver, axis_dac8568_waveform_driver, axis_dac8568_waveform_driver, AXIS_HPU_CONTROL_BRIDGE, AXIS_HPU_TELEMETRY_ADAPTER
+# AXIS_CMD_PACKET_ROUTER, AXIS_SPIKE_PROGRAMMER, global_timestamp_64, AXIS_TELEMETRY_DATA_MANAGER, AD7266_AXIS_DRIVER, AD7266_AXIS_DRIVER, AD7266_AXIS_DRIVER, AD7266_AXIS_DRIVER, axis_dac8568_waveform_driver, axis_dac8568_waveform_driver, axis_dac8568_waveform_driver, axis_dac8568_waveform_driver, AXIS_HPU_CONTROL_BRIDGE, AXIS_HPU_TELEMETRY_ADAPTER
 
 # Please add the sources of those modules before sourcing this Tcl script.
 
@@ -176,7 +176,7 @@ if { $bCheckModules == 1 } {
    set list_check_mods "\ 
 AXIS_CMD_PACKET_ROUTER\
 AXIS_SPIKE_PROGRAMMER\
-FPGA_TIMESTAMP_TIMER_16\
+global_timestamp_64\
 AXIS_TELEMETRY_DATA_MANAGER\
 AD7266_AXIS_DRIVER\
 AD7266_AXIS_DRIVER\
@@ -655,17 +655,17 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
     set_property CONFIG.G_CHIP_BITS_DEFAULT {3371} $axis_spike_programmer_0
 
 
-  # Create instance: fpga_timestamp_timer_16_0, and set properties
-  set block_name FPGA_TIMESTAMP_TIMER_16
-  set block_cell_name fpga_timestamp_timer_16_0
-  if { [catch {set fpga_timestamp_timer_16_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
+  # Create instance: global_timestamp_64_0, and set properties
+  set block_name global_timestamp_64
+  set block_cell_name global_timestamp_64_0
+  if { [catch {set global_timestamp_64_0 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
      catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
      return 1
-   } elseif { $fpga_timestamp_timer_16_0 eq "" } {
+   } elseif { $global_timestamp_64_0 eq "" } {
      catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
      return 1
    }
-    set_property CONFIG.G_TICK_DIVIDER {100} $fpga_timestamp_timer_16_0
+    set_property CONFIG.G_WIDTH {64} $global_timestamp_64_0
 
 
   # Create instance: axis_telemetry_data_manager_0, and set properties
@@ -681,17 +681,13 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
     set_property -dict [list \
     CONFIG.G_HPU_SOURCE_ID {09} \
     CONFIG.G_MAX_PAYLOAD_BYTES {256} \
-    CONFIG.G_VERSION {0x03} \
+    CONFIG.G_VERSION {0x04} \
   ] $axis_telemetry_data_manager_0
 
 
-  # Create instance: timer_enable_const, and set properties
-  set timer_enable_const [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 timer_enable_const ]
-  set_property -dict [list \
-    CONFIG.CONST_VAL {1} \
-    CONFIG.CONST_WIDTH {1} \
-  ] $timer_enable_const
-
+  # Create instance: dm_const_zero_64
+  set dm_const_zero_64 [create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 dm_const_zero_64]
+  set_property -dict [list CONFIG.CONST_VAL {0} CONFIG.CONST_WIDTH {64}] $dm_const_zero_64
 
   # Create instance: dm_const_zero_1, and set properties
   set dm_const_zero_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 dm_const_zero_1 ]
@@ -1147,14 +1143,50 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TVALID_I] \
   [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TLAST_I] \
   [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TVALID_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TLAST_I]
+  [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TLAST_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TIME_VALID_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TIME_VALID_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TIME_VALID_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TIME_VALID_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_ADC1_TIME_VALID_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_ADC2_TIME_VALID_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_ADC3_TIME_VALID_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_ADC4_TIME_VALID_I]
   connect_bd_net -net dm_const_zero_8_dout  [get_bd_pins dm_const_zero_8/dout] \
   [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TDATA_I] \
   [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TDATA_I] \
   [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TDATA_I] \
   [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TDATA_I]
-  connect_bd_net -net fpga_timestamp_timer_16_0_TIME_O  [get_bd_pins fpga_timestamp_timer_16_0/TIME_O] \
-  [get_bd_pins axis_telemetry_data_manager_0/TIME_I]
+  connect_bd_net -net global_timestamp_64_0_TIME_O \
+    [get_bd_pins global_timestamp_64_0/TIME_O] \
+    [get_bd_pins axis_telemetry_data_manager_0/TIME_I] \
+    [get_bd_pins hpu_core_0/GlobalTime_i]
+
+  connect_bd_net -net hpu_event_time \
+    [get_bd_pins hpu_core_0/EventTime_o] \
+    [get_bd_pins hpu_telemetry_adapter_0/S_HPU_EVENT_TIME]
+
+  connect_bd_net -net hpu_event_valid \
+    [get_bd_pins hpu_core_0/EventValid_o] \
+    [get_bd_pins hpu_telemetry_adapter_0/S_HPU_EVENT_VALID]
+
+  connect_bd_net -net hpu_frame_time \
+    [get_bd_pins hpu_telemetry_adapter_0/M_EVENT_TIME] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_HPU_TIME_I]
+
+  connect_bd_net -net hpu_frame_time_valid \
+    [get_bd_pins hpu_telemetry_adapter_0/M_EVENT_TIME_VALID] \
+    [get_bd_pins axis_telemetry_data_manager_0/S_HPU_TIME_VALID_I]
+
+  connect_bd_net -net dm_const_zero_64_dout [get_bd_pins dm_const_zero_64/dout] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TIME_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TIME_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TIME_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TIME_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_ADC1_TIME_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_ADC2_TIME_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_ADC3_TIME_I] \
+  [get_bd_pins axis_telemetry_data_manager_0/S_ADC4_TIME_I]
   connect_bd_net -net hpu_axis_zero_1_dout  [get_bd_pins hpu_axis_zero_1/dout] \
   [get_bd_pins hpu_core_0/S_AXIS_TVALID] \
   [get_bd_pins hpu_core_0/S_AXIS_TLAST]
@@ -1189,12 +1221,10 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_pins ad7266_adc2_driver/RST_I] \
   [get_bd_pins ad7266_adc3_driver/RST_I] \
   [get_bd_pins ad7266_adc4_driver/RST_I] \
-  [get_bd_pins fpga_timestamp_timer_16_0/RST_I] \
+  [get_bd_pins global_timestamp_64_0/RST_I] \
   [get_bd_pins axis_telemetry_data_manager_0/RST_I]
   connect_bd_net -net system_management_wiz_ip2intc_irpt  [get_bd_pins system_management_wiz/ip2intc_irpt] \
   [get_bd_pins zynq_ultra_ps_e/pl_ps_irq0]
-  connect_bd_net -net timer_enable_const_dout  [get_bd_pins timer_enable_const/dout] \
-  [get_bd_pins fpga_timestamp_timer_16_0/ENABLE_I]
   connect_bd_net -net tm_tkeep_const_1_dout  [get_bd_pins tm_tkeep_const_1/dout] \
   [get_bd_pins axi_dma_tm/s_axis_s2mm_tkeep]
   connect_bd_net -net zynq_ultra_ps_e_pl_clk0  [get_bd_pins zynq_ultra_ps_e/pl_clk0] \
@@ -1225,7 +1255,7 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_pins ad7266_adc4_driver/CLK_I] \
   [get_bd_pins axis_cmd_packet_router_0/ACLK] \
   [get_bd_pins axis_spike_programmer_0/ACLK] \
-  [get_bd_pins fpga_timestamp_timer_16_0/CLK_I] \
+  [get_bd_pins global_timestamp_64_0/CLK_I] \
   [get_bd_pins axis_telemetry_data_manager_0/CLK_I]
   connect_bd_net -net zynq_ultra_ps_e_pl_clk1  [get_bd_pins zynq_ultra_ps_e/pl_clk1] \
   [get_bd_pins clk_wiz_gmii2rgmii/clk_in1]

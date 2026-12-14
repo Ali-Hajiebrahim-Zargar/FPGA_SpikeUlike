@@ -50,12 +50,11 @@ if {[file exists $xu5_output_dir]} {
     error "Output path must be new so no previous project is overwritten: $xu5_output_dir"
 }
 
-# Explicit entity/file map: the historical name FPGA_TIMESTAMP_TIMER_16
-# still denotes a 32-bit, 1-us V3 timestamp counter.
+# Explicit entity/file map for the Phase 2 64-bit timestamp counter.
 set xu5_module_files {
     {AXIS_CMD_PACKET_ROUTER axis_cmd_packet_router.vhd}
     {AXIS_SPIKE_PROGRAMMER axis_spike_programmer.vhd}
-    {FPGA_TIMESTAMP_TIMER_16 fpga_timestamp_timer_16.vhd}
+    {global_timestamp_64 global_timestamp_64.vhd}
     {AXIS_TELEMETRY_DATA_MANAGER axis_telemetry_data_manager.vhd}
     {AD7266_AXIS_DRIVER ad7266_axis_driver.vhd}
     {axis_dac8568_waveform_driver axis_dac8568_waveform_driver.vhd}

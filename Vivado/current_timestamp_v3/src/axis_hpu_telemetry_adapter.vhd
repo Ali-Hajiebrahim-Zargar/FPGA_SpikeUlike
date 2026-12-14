@@ -1,7 +1,7 @@
 -- AXIS_HPU_TELEMETRY_ADAPTER
 --
 -- Purpose:
---   1. Accept 32-bit event words from HPU Core M_AXIS.
+--   1. Accept qualified 32-bit events with their 64-bit timestamps.
 --   2. Buffer the events in a configurable FIFO.
 --   3. Convert every HPU event into one typed 8-bit AXI4-Stream frame:
 --        byte 0 = 0x40
@@ -15,7 +15,7 @@
 --
 -- Notes:
 --   * HPU Core must be configured with OnlyEventsRx = 1.
---   * Each accepted 32-bit HPU beat is treated as one complete event.
+--   * Only accepted HPU beats qualified by S_HPU_EVENT_VALID are stored.
 --   * S_HPU_TLAST is intentionally not used because the required Ethernet
 --     telemetry policy is one packet per event, independent of HPU batching.
 --   * Backpressure is applied to HPU Core when the event FIFO is full.
@@ -34,6 +34,8 @@ ENTITY AXIS_HPU_TELEMETRY_ADAPTER IS
         ARESETN : IN  STD_LOGIC;
 
         -- 32-bit event stream from HPU Core M_AXIS
+        S_HPU_EVENT_TIME  : IN STD_LOGIC_VECTOR(63 DOWNTO 0);
+        S_HPU_EVENT_VALID : IN STD_LOGIC;
         S_HPU_TDATA  : IN  STD_LOGIC_VECTOR(31 DOWNTO 0);
         S_HPU_TVALID : IN  STD_LOGIC;
         S_HPU_TREADY : OUT STD_LOGIC;
@@ -53,6 +55,8 @@ ENTITY AXIS_HPU_TELEMETRY_ADAPTER IS
         M_AXIS_TREADY : IN  STD_LOGIC;
         M_AXIS_TLAST  : OUT STD_LOGIC;
 
+        M_EVENT_TIME : OUT STD_LOGIC_VECTOR(63 DOWNTO 0);
+        M_EVENT_TIME_VALID : OUT STD_LOGIC;
         FIFO_LEVEL_O : OUT STD_LOGIC_VECTOR(15 DOWNTO 0);
         FIFO_FULL_O  : OUT STD_LOGIC;
         EVENT_SENT_O : OUT STD_LOGIC;
@@ -98,7 +102,7 @@ ARCHITECTURE RTL OF AXIS_HPU_TELEMETRY_ADAPTER IS
     ATTRIBUTE X_INTERFACE_PARAMETER OF M_AXIS_TDATA : SIGNAL IS
         "XIL_INTERFACENAME M_AXIS, TDATA_NUM_BYTES 1, HAS_TKEEP 1, HAS_TLAST 1";
 
-    TYPE T_EVENT_MEMORY IS ARRAY (0 TO G_EVENT_FIFO_DEPTH - 1) OF STD_LOGIC_VECTOR(31 DOWNTO 0);
+    TYPE T_EVENT_MEMORY IS ARRAY (0 TO G_EVENT_FIFO_DEPTH - 1) OF STD_LOGIC_VECTOR(95 DOWNTO 0);
     TYPE T_OUTPUT_STATE IS (ST_IDLE, ST_EVENT, ST_RESPONSE);
 
     SIGNAL R_EVENT_MEMORY : T_EVENT_MEMORY;
@@ -110,7 +114,7 @@ ARCHITECTURE RTL OF AXIS_HPU_TELEMETRY_ADAPTER IS
     SIGNAL R_FIFO_COUNT    : INTEGER RANGE 0 TO G_EVENT_FIFO_DEPTH := 0;
 
     SIGNAL R_OUTPUT_STATE  : T_OUTPUT_STATE := ST_IDLE;
-    SIGNAL R_EVENT_WORD    : STD_LOGIC_VECTOR(31 DOWNTO 0) := (OTHERS => '0');
+    SIGNAL R_EVENT_WORD    : STD_LOGIC_VECTOR(95 DOWNTO 0) := (OTHERS => '0');
     SIGNAL R_EVENT_INDEX   : INTEGER RANGE 0 TO 4 := 0;
 
     SIGNAL R_EVENT_SENT    : STD_LOGIC := '0';
@@ -138,10 +142,10 @@ BEGIN
         REPORT "G_EVENT_FIFO_DEPTH MUST BE <= 65535 BECAUSE FIFO_LEVEL_O IS 16 BITS."
         SEVERITY FAILURE;
 
-    -- S_HPU_TLAST is intentionally ignored; every accepted beat is one event.
-    W_HPU_READY <= '1' WHEN R_FIFO_COUNT < G_EVENT_FIFO_DEPTH ELSE '0';
+    -- S_HPU_TLAST is ignored; the event qualifier identifies real events.
+    W_HPU_READY <= '1' WHEN ARESETN = '1' AND (S_HPU_EVENT_VALID = '0' OR R_FIFO_COUNT < G_EVENT_FIFO_DEPTH) ELSE '0';
     S_HPU_TREADY <= W_HPU_READY;
-    W_PUSH_EVENT <= S_HPU_TVALID AND W_HPU_READY;
+    W_PUSH_EVENT <= S_HPU_TVALID AND W_HPU_READY AND S_HPU_EVENT_VALID;
 
     -- A buffered event is removed only when a new event frame is selected.
     -- Register responses have priority while the adapter is idle.
@@ -216,7 +220,7 @@ BEGIN
                 V_POP  := (W_POP_EVENT = '1');
 
                 IF V_PUSH THEN
-                    R_EVENT_MEMORY(R_WRITE_POINTER) <= S_HPU_TDATA;
+                    R_EVENT_MEMORY(R_WRITE_POINTER) <= S_HPU_EVENT_TIME & S_HPU_TDATA;
                     R_WRITE_POINTER <= NEXT_POINTER(R_WRITE_POINTER, G_EVENT_FIFO_DEPTH);
                 END IF;
 
@@ -261,6 +265,9 @@ BEGIN
             END IF;
         END IF;
     END PROCESS P_FIFO_AND_STATE;
+
+    M_EVENT_TIME <= R_EVENT_WORD(95 DOWNTO 32) WHEN R_OUTPUT_STATE = ST_EVENT ELSE (OTHERS => '0');
+    M_EVENT_TIME_VALID <= '1' WHEN R_OUTPUT_STATE = ST_EVENT ELSE '0';
 
     FIFO_LEVEL_O <= STD_LOGIC_VECTOR(TO_UNSIGNED(R_FIFO_COUNT, FIFO_LEVEL_O'LENGTH));
     FIFO_FULL_O  <= '1' WHEN R_FIFO_COUNT = G_EVENT_FIFO_DEPTH ELSE '0';

@@ -41,8 +41,8 @@ set full_bd [get_files -quiet Mercury_XU5.bd]
 if {[llength $full_bd] != 1} {error "Expected exactly one Mercury_XU5.bd"}
 set_property synth_checkpoint_mode Hierarchical $full_bd
 set full_tm [get_bd_cells axis_telemetry_data_manager_0]
-set full_timer [get_bd_cells fpga_timestamp_timer_16_0]
-foreach {obj prop wanted} [list $full_tm G_VERSION 0x03 $full_tm G_HPU_SOURCE_ID 09 $full_tm G_MAX_PAYLOAD_BYTES 256 $full_timer G_TICK_DIVIDER 100] {
+set full_timer [get_bd_cells global_timestamp_64_0]
+foreach {obj prop wanted} [list $full_tm G_VERSION 0x04 $full_tm G_HPU_SOURCE_ID 09 $full_tm G_MAX_PAYLOAD_BYTES 256 $full_timer G_WIDTH 64] {
     set actual [get_property CONFIG.$prop $obj]
     if {$actual ne $wanted} {error "Unexpected $prop: $actual (expected $wanted)"}
     puts "XU5_GENERIC_OK: $prop=$actual"

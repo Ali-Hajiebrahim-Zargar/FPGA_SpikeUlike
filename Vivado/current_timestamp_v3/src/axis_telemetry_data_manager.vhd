@@ -4,7 +4,7 @@ USE IEEE.NUMERIC_STD.ALL;
 
 ENTITY AXIS_TELEMETRY_DATA_MANAGER IS
     GENERIC (
-        G_VERSION           : STD_LOGIC_VECTOR(7 DOWNTO 0) := X"03";
+        G_VERSION           : STD_LOGIC_VECTOR(7 DOWNTO 0) := X"04";
         G_MAX_PAYLOAD_BYTES : POSITIVE := 256;
         G_HPU_SOURCE_ID     : STD_LOGIC_VECTOR(7 DOWNTO 0) := X"09"
     );
@@ -12,7 +12,26 @@ ENTITY AXIS_TELEMETRY_DATA_MANAGER IS
         CLK_I : IN STD_LOGIC;
         RST_I : IN STD_LOGIC;
 
-        TIME_I : IN STD_LOGIC_VECTOR(31 DOWNTO 0);
+        TIME_I : IN STD_LOGIC_VECTOR(63 DOWNTO 0);
+
+        S_DAC1_TIME_I : IN STD_LOGIC_VECTOR(63 DOWNTO 0) := (OTHERS => '0');
+        S_DAC1_TIME_VALID_I : IN STD_LOGIC := '0';
+        S_DAC2_TIME_I : IN STD_LOGIC_VECTOR(63 DOWNTO 0) := (OTHERS => '0');
+        S_DAC2_TIME_VALID_I : IN STD_LOGIC := '0';
+        S_DAC3_TIME_I : IN STD_LOGIC_VECTOR(63 DOWNTO 0) := (OTHERS => '0');
+        S_DAC3_TIME_VALID_I : IN STD_LOGIC := '0';
+        S_DAC4_TIME_I : IN STD_LOGIC_VECTOR(63 DOWNTO 0) := (OTHERS => '0');
+        S_DAC4_TIME_VALID_I : IN STD_LOGIC := '0';
+        S_ADC1_TIME_I : IN STD_LOGIC_VECTOR(63 DOWNTO 0) := (OTHERS => '0');
+        S_ADC1_TIME_VALID_I : IN STD_LOGIC := '0';
+        S_ADC2_TIME_I : IN STD_LOGIC_VECTOR(63 DOWNTO 0) := (OTHERS => '0');
+        S_ADC2_TIME_VALID_I : IN STD_LOGIC := '0';
+        S_ADC3_TIME_I : IN STD_LOGIC_VECTOR(63 DOWNTO 0) := (OTHERS => '0');
+        S_ADC3_TIME_VALID_I : IN STD_LOGIC := '0';
+        S_ADC4_TIME_I : IN STD_LOGIC_VECTOR(63 DOWNTO 0) := (OTHERS => '0');
+        S_ADC4_TIME_VALID_I : IN STD_LOGIC := '0';
+        S_HPU_TIME_I : IN STD_LOGIC_VECTOR(63 DOWNTO 0) := (OTHERS => '0');
+        S_HPU_TIME_VALID_I : IN STD_LOGIC := '0';
 
         S_DAC1_TDATA_I  : IN  STD_LOGIC_VECTOR(7 DOWNTO 0);
         S_DAC1_TVALID_I : IN  STD_LOGIC;
@@ -136,12 +155,12 @@ ARCHITECTURE RTL OF AXIS_TELEMETRY_DATA_MANAGER IS
     CONSTANT C_ADC4 : INTEGER := 7;
     CONSTANT C_HPU  : INTEGER := 8;
 
-    TYPE T_STATE IS (ST_IDLE, ST_HEADER, ST_PAYLOAD, ST_CLEAR);
+    TYPE T_STATE IS (ST_IDLE, ST_HEADER, ST_PAYLOAD, ST_CLEAR, ST_RELEASE);
 
     TYPE T_BYTE_ARRAY IS ARRAY (0 TO C_NUM_SOURCES - 1) OF STD_LOGIC_VECTOR(7 DOWNTO 0);
     TYPE T_FLAG_ARRAY IS ARRAY (0 TO C_NUM_SOURCES - 1) OF STD_LOGIC;
     TYPE T_COUNT_ARRAY IS ARRAY (0 TO C_NUM_SOURCES - 1) OF INTEGER RANGE 0 TO G_MAX_PAYLOAD_BYTES;
-    TYPE T_TIME_ARRAY IS ARRAY (0 TO C_NUM_SOURCES - 1) OF STD_LOGIC_VECTOR(31 DOWNTO 0);
+    TYPE T_TIME_ARRAY IS ARRAY (0 TO C_NUM_SOURCES - 1) OF STD_LOGIC_VECTOR(63 DOWNTO 0);
     TYPE T_SOURCE_ID_ARRAY IS ARRAY (0 TO C_NUM_SOURCES - 1) OF STD_LOGIC_VECTOR(7 DOWNTO 0);
     TYPE T_PAYLOAD_MEMORY IS ARRAY (0 TO C_NUM_SOURCES - 1, 0 TO G_MAX_PAYLOAD_BYTES - 1) OF STD_LOGIC_VECTOR(7 DOWNTO 0);
 
@@ -157,6 +176,10 @@ ARCHITECTURE RTL OF AXIS_TELEMETRY_DATA_MANAGER IS
         C_HPU  => G_HPU_SOURCE_ID
     );
 
+    SIGNAL W_SRC_TIME : T_TIME_ARRAY;
+    SIGNAL W_SRC_TIME_VALID : T_FLAG_ARRAY;
+    SIGNAL R_FRAME_TIME : T_TIME_ARRAY := (OTHERS => (OTHERS => '0'));
+    SIGNAL R_FRAME_TIME_VALID : T_FLAG_ARRAY := (OTHERS => '0');
     SIGNAL W_SRC_TDATA  : T_BYTE_ARRAY;
     SIGNAL W_SRC_TVALID : T_FLAG_ARRAY;
     SIGNAL W_SRC_TLAST  : T_FLAG_ARRAY;
@@ -174,9 +197,9 @@ ARCHITECTURE RTL OF AXIS_TELEMETRY_DATA_MANAGER IS
     SIGNAL R_RR_POINTER    : INTEGER RANGE 0 TO C_NUM_SOURCES - 1 := 0;
     SIGNAL R_ACTIVE_SOURCE : INTEGER RANGE 0 TO C_NUM_SOURCES - 1 := 0;
     SIGNAL R_ACTIVE_LENGTH : INTEGER RANGE 0 TO G_MAX_PAYLOAD_BYTES := 0;
-    SIGNAL R_ACTIVE_TIME   : STD_LOGIC_VECTOR(31 DOWNTO 0) := (OTHERS => '0');
+    SIGNAL R_ACTIVE_TIME   : STD_LOGIC_VECTOR(63 DOWNTO 0) := (OTHERS => '0');
     SIGNAL R_TEL_SEQ       : UNSIGNED(7 DOWNTO 0) := (OTHERS => '0');
-    SIGNAL R_HEADER_INDEX  : INTEGER RANGE 0 TO 7 := 0;
+    SIGNAL R_HEADER_INDEX  : INTEGER RANGE 0 TO 11 := 0;
     SIGNAL R_PAYLOAD_INDEX : INTEGER RANGE 0 TO G_MAX_PAYLOAD_BYTES - 1 := 0;
 
     SIGNAL R_M_AXIS_TDATA  : STD_LOGIC_VECTOR(7 DOWNTO 0) := (OTHERS => '0');
@@ -188,9 +211,32 @@ ARCHITECTURE RTL OF AXIS_TELEMETRY_DATA_MANAGER IS
 
 BEGIN
 
+    ASSERT G_VERSION = X"04"
+        REPORT "64-BIT TELEMETRY REQUIRES PROTOCOL V4"
+        SEVERITY FAILURE;
+
     ASSERT G_MAX_PAYLOAD_BYTES <= 256
         REPORT "G_MAX_PAYLOAD_BYTES MUST BE <= 256 BECAUSE DATA_LENGTH IS 8 BITS AND USES DATA_BYTES - 1."
         SEVERITY FAILURE;
+
+    W_SRC_TIME(C_DAC1) <= S_DAC1_TIME_I;
+    W_SRC_TIME_VALID(C_DAC1) <= S_DAC1_TIME_VALID_I;
+    W_SRC_TIME(C_DAC2) <= S_DAC2_TIME_I;
+    W_SRC_TIME_VALID(C_DAC2) <= S_DAC2_TIME_VALID_I;
+    W_SRC_TIME(C_DAC3) <= S_DAC3_TIME_I;
+    W_SRC_TIME_VALID(C_DAC3) <= S_DAC3_TIME_VALID_I;
+    W_SRC_TIME(C_DAC4) <= S_DAC4_TIME_I;
+    W_SRC_TIME_VALID(C_DAC4) <= S_DAC4_TIME_VALID_I;
+    W_SRC_TIME(C_ADC1) <= S_ADC1_TIME_I;
+    W_SRC_TIME_VALID(C_ADC1) <= S_ADC1_TIME_VALID_I;
+    W_SRC_TIME(C_ADC2) <= S_ADC2_TIME_I;
+    W_SRC_TIME_VALID(C_ADC2) <= S_ADC2_TIME_VALID_I;
+    W_SRC_TIME(C_ADC3) <= S_ADC3_TIME_I;
+    W_SRC_TIME_VALID(C_ADC3) <= S_ADC3_TIME_VALID_I;
+    W_SRC_TIME(C_ADC4) <= S_ADC4_TIME_I;
+    W_SRC_TIME_VALID(C_ADC4) <= S_ADC4_TIME_VALID_I;
+    W_SRC_TIME(C_HPU) <= S_HPU_TIME_I;
+    W_SRC_TIME_VALID(C_HPU) <= S_HPU_TIME_VALID_I;
 
     W_SRC_TDATA(C_DAC1)  <= S_DAC1_TDATA_I;
     W_SRC_TVALID(C_DAC1) <= S_DAC1_TVALID_I;
@@ -265,6 +311,8 @@ BEGIN
                 R_WRITE_COUNT  <= (OTHERS => 0);
                 R_PACKET_LENGTH <= (OTHERS => 0);
                 R_PACKET_TIME   <= (OTHERS => (OTHERS => '0'));
+                R_FRAME_TIME <= (OTHERS => (OTHERS => '0'));
+                R_FRAME_TIME_VALID <= (OTHERS => '0');
                 R_PACKET_VALID  <= (OTHERS => '0');
                 R_DROP_ACTIVE   <= (OTHERS => '0');
                 R_OVERFLOW      <= '0';
@@ -285,9 +333,27 @@ BEGIN
                                 R_PAYLOAD_BUFFER(I, R_WRITE_COUNT(I)) <= W_SRC_TDATA(I);
                                 V_NEW_COUNT := R_WRITE_COUNT(I) + 1;
 
+                                -- Capture source metadata on
+                                -- the first accepted payload byte.
+                                IF R_WRITE_COUNT(I) = 0 THEN
+                                    R_FRAME_TIME(I) <= W_SRC_TIME(I);
+                                    R_FRAME_TIME_VALID(I) <= W_SRC_TIME_VALID(I);
+                                END IF;
+
+
                                 IF W_SRC_TLAST(I) = '1' THEN
                                     R_PACKET_LENGTH(I) <= V_NEW_COUNT;
-                                    R_PACKET_TIME(I)   <= TIME_I;
+                                    IF R_WRITE_COUNT(I) = 0 THEN
+                                        IF W_SRC_TIME_VALID(I) = '1' THEN
+                                            R_PACKET_TIME(I) <= W_SRC_TIME(I);
+                                        ELSE
+                                            R_PACKET_TIME(I) <= TIME_I;
+                                        END IF;
+                                    ELSIF R_FRAME_TIME_VALID(I) = '1' THEN
+                                        R_PACKET_TIME(I) <= R_FRAME_TIME(I);
+                                    ELSE
+                                        R_PACKET_TIME(I) <= TIME_I;
+                                    END IF;
                                     R_PACKET_VALID(I)  <= '1';
                                     R_WRITE_COUNT(I)   <= 0;
                                 ELSE
@@ -366,20 +432,32 @@ BEGIN
                                     R_M_AXIS_TDATA <= STD_LOGIC_VECTOR(R_TEL_SEQ);
                                     R_HEADER_INDEX <= 2;
                                 WHEN 2 =>
-                                    R_M_AXIS_TDATA <= R_ACTIVE_TIME(31 DOWNTO 24);
+                                    R_M_AXIS_TDATA <= R_ACTIVE_TIME(63 DOWNTO 56);
                                     R_HEADER_INDEX <= 3;
                                 WHEN 3 =>
-                                    R_M_AXIS_TDATA <= R_ACTIVE_TIME(23 DOWNTO 16);
+                                    R_M_AXIS_TDATA <= R_ACTIVE_TIME(55 DOWNTO 48);
                                     R_HEADER_INDEX <= 4;
                                 WHEN 4 =>
-                                    R_M_AXIS_TDATA <= R_ACTIVE_TIME(15 DOWNTO 8);
+                                    R_M_AXIS_TDATA <= R_ACTIVE_TIME(47 DOWNTO 40);
                                     R_HEADER_INDEX <= 5;
                                 WHEN 5 =>
-                                    R_M_AXIS_TDATA <= R_ACTIVE_TIME(7 DOWNTO 0);
+                                    R_M_AXIS_TDATA <= R_ACTIVE_TIME(39 DOWNTO 32);
                                     R_HEADER_INDEX <= 6;
                                 WHEN 6 =>
-                                    R_M_AXIS_TDATA <= C_SOURCE_ID(R_ACTIVE_SOURCE);
+                                    R_M_AXIS_TDATA <= R_ACTIVE_TIME(31 DOWNTO 24);
                                     R_HEADER_INDEX <= 7;
+                                WHEN 7 =>
+                                    R_M_AXIS_TDATA <= R_ACTIVE_TIME(23 DOWNTO 16);
+                                    R_HEADER_INDEX <= 8;
+                                WHEN 8 =>
+                                    R_M_AXIS_TDATA <= R_ACTIVE_TIME(15 DOWNTO 8);
+                                    R_HEADER_INDEX <= 9;
+                                WHEN 9 =>
+                                    R_M_AXIS_TDATA <= R_ACTIVE_TIME(7 DOWNTO 0);
+                                    R_HEADER_INDEX <= 10;
+                                WHEN 10 =>
+                                    R_M_AXIS_TDATA <= C_SOURCE_ID(R_ACTIVE_SOURCE);
+                                    R_HEADER_INDEX <= 11;
                                 WHEN OTHERS =>
                                     R_M_AXIS_TDATA  <= STD_LOGIC_VECTOR(TO_UNSIGNED(R_ACTIVE_LENGTH - 1, 8));
                                     R_PAYLOAD_INDEX <= 0;
@@ -392,24 +470,33 @@ BEGIN
 
                             IF R_PAYLOAD_INDEX = R_ACTIVE_LENGTH - 1 THEN
                                 R_M_AXIS_TLAST <= '1';
-                                R_PACKET_CLEAR(R_ACTIVE_SOURCE) <= '1';
-                                R_PACKET_SENT <= '1';
-                                R_TEL_SEQ <= R_TEL_SEQ + 1;
-
-                                IF R_ACTIVE_SOURCE = C_NUM_SOURCES - 1 THEN
-                                    R_RR_POINTER <= 0;
-                                ELSE
-                                    R_RR_POINTER <= R_ACTIVE_SOURCE + 1;
-                                END IF;
-
                                 R_STATE <= ST_CLEAR;
                             ELSE
                                 R_PAYLOAD_INDEX <= R_PAYLOAD_INDEX + 1;
                             END IF;
 
                         WHEN ST_CLEAR =>
+                            -- This state is reached with the last
+                            -- output byte pending. The surrounding
+                            -- ready/valid guard ensures acceptance.
+                            R_PACKET_CLEAR(R_ACTIVE_SOURCE) <= '1';
+                            R_PACKET_SENT <= '1';
+                            R_TEL_SEQ <= R_TEL_SEQ + 1;
+
+                            IF R_ACTIVE_SOURCE = C_NUM_SOURCES - 1 THEN
+                                R_RR_POINTER <= 0;
+                            ELSE
+                                R_RR_POINTER <= R_ACTIVE_SOURCE + 1;
+                            END IF;
+
+                            R_STATE <= ST_RELEASE;
+
+                        WHEN ST_RELEASE =>
+                            -- Allow the capture process to observe
+                            -- the clear pulse before selecting
+                            -- another completed packet.
                             R_PACKET_CLEAR <= (OTHERS => '0');
-                            R_STATE        <= ST_IDLE;
+                            R_STATE <= ST_IDLE;
                     END CASE;
                 END IF;
             END IF;
