@@ -81,7 +81,7 @@ struct ChannelCapture {
 };
 struct CaptureStats {
     std::uint64_t frames=0, seqGaps=0, duplicates=0, outOfOrder=0;
-    int version=0;std::uint32_t lastTime=0;
+    int version=0;std::uint64_t lastTime=0;
     double lastTimeSeconds=0;
     std::array<std::uint64_t,Channels> counts{};
     std::array<std::uint16_t,Channels> lastCodes{};
@@ -92,7 +92,7 @@ class AdcCapture {
     CaptureStats stats_;
     bool hasSeq_=false, hasTime_=false;
     Byte seq_=0;
-    std::uint32_t previousTime_=0;
+    std::uint64_t previousTime_=0;
     std::uint64_t epoch_=0;
 public:
     void clear(){
@@ -115,13 +115,13 @@ public:
             else if(delta>127)++stats_.outOfOrder;
         }
         seq_=f.seq;hasSeq_=true;
-        auto modulo=(f.version==V3) ? (1ULL<<32) : (1ULL<<16);
-        auto raw=std::uint32_t(f.timestamp)&std::uint32_t(modulo-1);
-        if(hasTime_ && raw<previousTime_ && std::uint64_t(previousTime_-raw)>modulo/2)
+        const auto modulo=(f.version==V3) ? (1ULL<<32) : (1ULL<<16);
+        const auto raw=f.version==V4?f.timestamp:(f.timestamp&(modulo-1));
+        if(f.version!=V4 && hasTime_ && raw<previousTime_ && previousTime_-raw>modulo/2)
             epoch_+=modulo;
         previousTime_=raw;hasTime_=true;
-        const auto ticks=epoch_+raw;
-        const double t=double(ticks)*((f.version==V3)?v3TickSeconds:1e-3);
+        const auto ticks=f.version==V4?raw:epoch_+raw;
+        const double t=double(ticks)*(f.version==V4?1e-8:((f.version==V3)?v3TickSeconds:1e-3));
         ++stats_.frames;stats_.lastTime=raw;stats_.lastTimeSeconds=t;
         for(std::size_t i=0;i+2<f.payload.size();i+=3) {
             Byte ch=f.payload[i];
@@ -152,7 +152,8 @@ public:
 };
 struct HpuEvent {
     double hostSeconds=0,fpgaSeconds=0;
-    std::uint32_t fpgaTime=0, rawEvent=0;
+    std::uint64_t fpgaTime=0;
+    std::uint32_t rawEvent=0;
     std::uint64_t index=0;
     Byte seq=0, version=0;
     int address=0;
@@ -168,7 +169,7 @@ class HpuCapture {
     std::array<std::chrono::steady_clock::time_point,256> registerTime_{};
     std::uint64_t total_=0;
     std::uint64_t epoch_=0;
-    std::uint32_t lastRaw_=0;
+    std::uint64_t lastRaw_=0;
     int lastVersion_=0;
     bool hasTime_=false;
 public:
@@ -178,14 +179,14 @@ public:
         std::lock_guard<std::mutex>g(mutex_);
         if(lastVersion_!=f.version){hasTime_=false;epoch_=0;lastVersion_=f.version;}
         auto modulo=(f.version==V3)?(1ULL<<32):(1ULL<<16);
-        auto raw=f.timestamp&std::uint32_t(modulo-1);
-        if(hasTime_&&raw<lastRaw_&&std::uint64_t(lastRaw_-raw)>modulo/2)epoch_+=modulo;
+        auto raw=f.version==V4?f.timestamp:(f.timestamp&(modulo-1));
+        if(f.version!=V4&&hasTime_&&raw<lastRaw_&&lastRaw_-raw>modulo/2)epoch_+=modulo;
         lastRaw_=raw;hasTime_=true;
         if(f.payload[0]==0x40 && f.payload.size()>=5) {
             auto word=be32(f.payload.data()+1);
             HpuEvent e;
             e.hostSeconds=std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
-            e.fpgaTime=raw;e.fpgaSeconds=double(epoch_+raw)*((f.version==V3)?v3Tick:1e-3);
+            e.fpgaTime=raw;e.fpgaSeconds=double(f.version==V4?raw:epoch_+raw)*(f.version==V4?1e-8:((f.version==V3)?v3Tick:1e-3));
             e.rawEvent=word;e.index=++total_;e.seq=f.seq;e.version=f.version;e.address=int(word&0x1ff);
             if(records_.size()>=250000)records_.pop_front();
             records_.push_back(e);++histogram_[std::size_t(e.address)];
@@ -253,7 +254,24 @@ public:
     }
     std::uint64_t dropped()const{std::lock_guard<std::mutex>g(mutex_);return dropped_;}
 };
+class DacReplies {
+    std::mutex mutex_;
+    std::deque<Frame> q_;
+public:
+    void push(const Frame& f) {
+        std::lock_guard<std::mutex> g(mutex_);
+        if(q_.size()>=256)q_.pop_front();
+        q_.push_back(f);
+    }
+    std::vector<Frame> drain() {
+        std::lock_guard<std::mutex> g(mutex_);
+        std::vector<Frame> out(q_.begin(),q_.end());q_.clear();return out;
+    }
+};
 struct Shared {
+    DacReplies dacReplies;
+    std::array<std::atomic<std::uint32_t>,12> adcStatus{};
+    std::array<std::atomic<bool>,12> adcStatusValid{};
     std::array<AdcCapture,4> adc;
     HpuCapture hpu;
     LogQueue logs;

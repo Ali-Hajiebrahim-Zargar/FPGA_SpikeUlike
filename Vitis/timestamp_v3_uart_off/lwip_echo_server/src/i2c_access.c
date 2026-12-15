@@ -1,3 +1,4 @@
+#define PHASE2_NO_LOG(...) ((void)0)
 /*
  * Copyright (C) 2013 - 2019 Xilinx, Inc.
  * All rights reserved.
@@ -174,7 +175,7 @@ int I2cPhyWrite(XIIC_LIB *I2cLibPtr, u8 PhyAddr, u8 Reg, u16 Data, u16 SlaveAddr
 
 	Status = I2cWriteData(I2cLibPtr, WrBuffer, 3, SlaveAddr);
 	if (Status != XST_SUCCESS) {
-		xil_printf("PhyWrite: Writing data failed\n\r");
+		PHASE2_NO_LOG("PhyWrite: Writing data failed\n\r");
 		return Status;
 	}
 
@@ -204,13 +205,13 @@ int I2cPhyRead(XIIC_LIB *I2cLibPtr, u8 PhyAddr, u8 Reg, u16 *Data, u16 SlaveAddr
 
 	Status = I2cWriteData(I2cLibPtr, WrBuffer, 1, SlaveAddr);
 	if (Status != XST_SUCCESS) {
-		xil_printf("PhyWrite: Writing data failed\n\r");
+		PHASE2_NO_LOG("PhyWrite: Writing data failed\n\r");
 		return Status;
 	}
 
 	Status = I2cReadData(I2cLibPtr, RdBuffer, 2, SlaveAddr);
 	if (Status != XST_SUCCESS) {
-		xil_printf("PhyRead: Reading data failed\n\r");
+		PHASE2_NO_LOG("PhyRead: Reading data failed\n\r");
 		return Status;
 	}
 
@@ -254,7 +255,7 @@ int I2cWriteData(XIIC_LIB *I2cLibPtr, u8 *WrBuffer, u16 ByteCount,
 	 */
 	while (I2cLibPtr->TransmitComplete == FALSE) {
 		if (0 != I2cLibPtr->TotalErrorCount) {
-			xil_printf("I2cWriteData: Failed due to errors\n\r");
+			PHASE2_NO_LOG("I2cWriteData: Failed due to errors\n\r");
 			return XST_FAILURE;
 		}
 	}
@@ -295,7 +296,7 @@ int I2cReadData(XIIC_LIB *I2cLibPtr, u8 *RdBuffer, u16 ByteCount, u16 SlaveAddr)
 
 	while (I2cLibPtr->ReceiveComplete == FALSE) {
 		if (0 != I2cLibPtr->TotalErrorCount) {
-			xil_printf("I2cReadData: Failed due to errors %d\n\r",
+			PHASE2_NO_LOG("I2cReadData: Failed due to errors %d\n\r",
 					I2cLibPtr->TotalErrorCount);
 			return XST_FAILURE;
 		}

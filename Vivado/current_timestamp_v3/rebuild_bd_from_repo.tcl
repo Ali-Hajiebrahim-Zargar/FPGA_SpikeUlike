@@ -183,7 +183,30 @@ puts "WAVEFORM_VHDL2008_SOURCE_COUNT=7"
 puts "WAVEFORM_WRAPPER_VHDL_COUNT=1"
 puts "WAVEFORM_MIXED_LANGUAGE_CONFIGURATION_PASS"
 
+# Phase 2 internal RTL may read output ports; only the board module is VHDL-93.
+foreach name {
+    waveform_ddr_lifecycle_subsystem.vhd
+    waveform_lifecycle_controller.vhd
+    waveform_playback_progress.vhd
+    waveform_playback_progress_32ch.vhd
+    dac_ddr_sample_interface.vhd
+    dac_ddr_sample_interface_32ch.vhd
+    dac_sample_source_selector.vhd
+    dac8568_channel_scheduler_phase2.vhd
+    dac8568_playback_core_phase2.vhd
+    dac8568_playback_32ch_phase2.vhd
+    dac8568_playback_managed_32ch_phase2.vhd
+    waveform_atomic_start_controller.vhd
+    waveform_dac_subsystem_phase2.vhd
+} {
+    set_property FILE_TYPE {VHDL 2008} [get_files -quiet *$name]
+}
+set_property FILE_TYPE VHDL [get_files -quiet *phase2_dac_board.vhd]
 update_compile_order -fileset sources_1
+if {![can_resolve_reference -verbose phase2_dac_board]} {
+    error "Phase 2 board module unresolved"
+}
+puts "PHASE2_BOARD_MODULE_PREFLIGHT_PASS"
 
 if {![can_resolve_reference -verbose waveform_ddr_subsystem]} {
     error "Waveform DDR subsystem module reference unresolved"

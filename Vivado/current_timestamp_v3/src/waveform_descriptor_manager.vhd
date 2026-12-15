@@ -105,8 +105,8 @@ entity waveform_descriptor_manager is
             := (others => '0');
 
         STOP_PENDING_O : out std_logic_vector(31 downto 0)
-            := (others => '0')
-
+            := (others => '0');
+        LOOP_ENABLE_I : in std_logic_vector(31 downto 0) := (others => '0')
     );
 
 end entity;
@@ -380,12 +380,15 @@ begin
                             -- Never advance into
                             -- alignment padding.
 
-                            remain_r(ch) <=
-                                (others => '0');
-
-                            enabled_r(ch) <= '0';
-
-                            finished_r(ch) <= '1';
+                            if LOOP_ENABLE_I(ch) = '1' then
+                                addr_r(ch) <= base_r(ch);
+                                remain_r(ch) <= total_r(ch);
+                                finished_r(ch) <= '0';
+                            else
+                                remain_r(ch) <= (others => '0');
+                                enabled_r(ch) <= '0';
+                                finished_r(ch) <= '1';
+                            end if;
 
                         else
 

@@ -1,3 +1,4 @@
+#define PHASE2_NO_LOG(...) ((void)0)
 /*
  * Copyright (C) 2009 - 2022 Xilinx, Inc.
  * Copyright (C) 2022 - 2024 Advanced Micro Devices, Inc.
@@ -156,50 +157,50 @@ static int InitCmdDma(void)
 
 #if defined(SDT)
     #if defined(CMD_AXI_DMA_BASEADDR)
-    xil_printf("DBG: AXI DMA CMD lookup by base address: 0x%08lx\r\n",
+    PHASE2_NO_LOG("DBG: AXI DMA CMD lookup by base address: 0x%08lx\r\n",
                (unsigned long)CMD_AXI_DMA_BASEADDR);
     CfgPtr = XAxiDma_LookupConfig((UINTPTR)CMD_AXI_DMA_BASEADDR);
     #else
-    xil_printf("ERROR: AXI DMA CMD base address macro is missing\r\n");
+    PHASE2_NO_LOG("ERROR: AXI DMA CMD base address macro is missing\r\n");
     return XST_FAILURE;
     #endif
 #else
     #if defined(CMD_AXI_DMA_DEVICE_ID)
-    xil_printf("DBG: AXI DMA CMD lookup by device ID: %lu\r\n",
+    PHASE2_NO_LOG("DBG: AXI DMA CMD lookup by device ID: %lu\r\n",
                (unsigned long)CMD_AXI_DMA_DEVICE_ID);
     CfgPtr = XAxiDma_LookupConfig(CMD_AXI_DMA_DEVICE_ID);
     #elif defined(CMD_AXI_DMA_BASEADDR)
-    xil_printf("DBG: AXI DMA CMD lookup fallback by base address: 0x%08lx\r\n",
+    PHASE2_NO_LOG("DBG: AXI DMA CMD lookup fallback by base address: 0x%08lx\r\n",
                (unsigned long)CMD_AXI_DMA_BASEADDR);
     CfgPtr = XAxiDma_LookupConfig((UINTPTR)CMD_AXI_DMA_BASEADDR);
     #else
-    xil_printf("ERROR: AXI DMA CMD macro is missing\r\n");
+    PHASE2_NO_LOG("ERROR: AXI DMA CMD macro is missing\r\n");
     return XST_FAILURE;
     #endif
 #endif
 
     if (CfgPtr == NULL) {
-        xil_printf("ERROR: AXI DMA CMD config not found\r\n");
+        PHASE2_NO_LOG("ERROR: AXI DMA CMD config not found\r\n");
         return XST_FAILURE;
     }
 
-    xil_printf("DBG: before XAxiDma_CfgInitialize CMD\r\n");
+    PHASE2_NO_LOG("DBG: before XAxiDma_CfgInitialize CMD\r\n");
     Status = XAxiDma_CfgInitialize(&AxiDmaCmd, CfgPtr);
-    xil_printf("DBG: after XAxiDma_CfgInitialize CMD, Status=%d\r\n", Status);
+    PHASE2_NO_LOG("DBG: after XAxiDma_CfgInitialize CMD, Status=%d\r\n", Status);
 
     if (Status != XST_SUCCESS) {
-        xil_printf("ERROR: XAxiDma_CfgInitialize CMD failed\r\n");
+        PHASE2_NO_LOG("ERROR: XAxiDma_CfgInitialize CMD failed\r\n");
         return XST_FAILURE;
     }
 
     if (XAxiDma_HasSg(&AxiDmaCmd)) {
-        xil_printf("ERROR: AXI DMA CMD is in scatter-gather mode. Simple mode is required.\r\n");
+        PHASE2_NO_LOG("ERROR: AXI DMA CMD is in scatter-gather mode. Simple mode is required.\r\n");
         return XST_FAILURE;
     }
 
     XAxiDma_IntrDisable(&AxiDmaCmd, XAXIDMA_IRQ_ALL_MASK, XAXIDMA_DMA_TO_DEVICE);
 
-    xil_printf("AXI DMA CMD initialized successfully\r\n");
+    PHASE2_NO_LOG("AXI DMA CMD initialized successfully\r\n");
     return XST_SUCCESS;
 }
 
@@ -210,50 +211,50 @@ static int InitTmDma(void)
 
 #if defined(SDT)
     #if defined(TM_AXI_DMA_BASEADDR)
-    xil_printf("DBG: AXI DMA TM lookup by base address: 0x%08lx\r\n",
+    PHASE2_NO_LOG("DBG: AXI DMA TM lookup by base address: 0x%08lx\r\n",
                (unsigned long)TM_AXI_DMA_BASEADDR);
     CfgPtr = XAxiDma_LookupConfig((UINTPTR)TM_AXI_DMA_BASEADDR);
     #else
-    xil_printf("ERROR: AXI DMA TM base address macro is missing\r\n");
+    PHASE2_NO_LOG("ERROR: AXI DMA TM base address macro is missing\r\n");
     return XST_FAILURE;
     #endif
 #else
     #if defined(TM_AXI_DMA_DEVICE_ID)
-    xil_printf("DBG: AXI DMA TM lookup by device ID: %lu\r\n",
+    PHASE2_NO_LOG("DBG: AXI DMA TM lookup by device ID: %lu\r\n",
                (unsigned long)TM_AXI_DMA_DEVICE_ID);
     CfgPtr = XAxiDma_LookupConfig(TM_AXI_DMA_DEVICE_ID);
     #elif defined(TM_AXI_DMA_BASEADDR)
-    xil_printf("DBG: AXI DMA TM lookup fallback by base address: 0x%08lx\r\n",
+    PHASE2_NO_LOG("DBG: AXI DMA TM lookup fallback by base address: 0x%08lx\r\n",
                (unsigned long)TM_AXI_DMA_BASEADDR);
     CfgPtr = XAxiDma_LookupConfig((UINTPTR)TM_AXI_DMA_BASEADDR);
     #else
-    xil_printf("ERROR: AXI DMA TM macro is missing\r\n");
+    PHASE2_NO_LOG("ERROR: AXI DMA TM macro is missing\r\n");
     return XST_FAILURE;
     #endif
 #endif
 
     if (CfgPtr == NULL) {
-        xil_printf("ERROR: AXI DMA TM config not found\r\n");
+        PHASE2_NO_LOG("ERROR: AXI DMA TM config not found\r\n");
         return XST_FAILURE;
     }
 
-    xil_printf("DBG: before XAxiDma_CfgInitialize TM\r\n");
+    PHASE2_NO_LOG("DBG: before XAxiDma_CfgInitialize TM\r\n");
     Status = XAxiDma_CfgInitialize(&AxiDmaTm, CfgPtr);
-    xil_printf("DBG: after XAxiDma_CfgInitialize TM, Status=%d\r\n", Status);
+    PHASE2_NO_LOG("DBG: after XAxiDma_CfgInitialize TM, Status=%d\r\n", Status);
 
     if (Status != XST_SUCCESS) {
-        xil_printf("ERROR: XAxiDma_CfgInitialize TM failed\r\n");
+        PHASE2_NO_LOG("ERROR: XAxiDma_CfgInitialize TM failed\r\n");
         return XST_FAILURE;
     }
 
     if (XAxiDma_HasSg(&AxiDmaTm)) {
-        xil_printf("ERROR: AXI DMA TM is in scatter-gather mode. Simple mode is required.\r\n");
+        PHASE2_NO_LOG("ERROR: AXI DMA TM is in scatter-gather mode. Simple mode is required.\r\n");
         return XST_FAILURE;
     }
 
     XAxiDma_IntrDisable(&AxiDmaTm, XAXIDMA_IRQ_ALL_MASK, XAXIDMA_DEVICE_TO_DMA);
 
-    xil_printf("AXI DMA TM initialized successfully\r\n");
+    PHASE2_NO_LOG("AXI DMA TM initialized successfully\r\n");
     return XST_SUCCESS;
 }
 
@@ -264,8 +265,8 @@ static void InitSpikeProgrammer(void)
     u32 PayloadBytesReg;
     u32 TotalShiftBitsReg;
 
-    xil_printf("DBG: before InitSpikeProgrammer\r\n");
-    xil_printf("Initializing AXIS_SPIKE_PROGRAMMER...\r\n");
+    PHASE2_NO_LOG("DBG: before InitSpikeProgrammer\r\n");
+    PHASE2_NO_LOG("Initializing AXIS_SPIKE_PROGRAMMER...\r\n");
 
     /*
      * Disable module first.
@@ -312,24 +313,24 @@ static void InitSpikeProgrammer(void)
     PayloadBytesReg = Xil_In32((UINTPTR)(SPIKE_PROG_BASEADDR + SPIKE_PROG_PAYLOAD_OFFSET));
     TotalShiftBitsReg = Xil_In32((UINTPTR)(SPIKE_PROG_BASEADDR + SPIKE_PROG_TOTAL_BITS_OFF));
 
-    xil_printf("AXIS_SPIKE_PROGRAMMER configured\r\n");
-    xil_printf("  BASEADDR         = 0x%08lX\r\n", (unsigned long)SPIKE_PROG_BASEADDR);
-    xil_printf("  SERIAL_DIV_HALF  = %lu\r\n", (unsigned long)SPIKE_SERIAL_DIV_HALF);
-    xil_printf("  CHIP_BITS        = %lu\r\n", (unsigned long)SPIKE_CHIP_BITS);
-    xil_printf("  MARKER_BYTE      = 0x%02lX\r\n", (unsigned long)SPIKE_MARKER_BYTE);
-    xil_printf("  STATUS           = 0x%08lX\r\n", (unsigned long)StatusReg);
-    xil_printf("  READBACK_BYTE    = 0x%08lX\r\n", (unsigned long)ReadbackReg);
-    xil_printf("  PAYLOAD_BYTES    = 0x%08lX\r\n", (unsigned long)PayloadBytesReg);
-    xil_printf("  TOTAL_SHIFT_BITS = 0x%08lX\r\n", (unsigned long)TotalShiftBitsReg);
+    PHASE2_NO_LOG("AXIS_SPIKE_PROGRAMMER configured\r\n");
+    PHASE2_NO_LOG("  BASEADDR         = 0x%08lX\r\n", (unsigned long)SPIKE_PROG_BASEADDR);
+    PHASE2_NO_LOG("  SERIAL_DIV_HALF  = %lu\r\n", (unsigned long)SPIKE_SERIAL_DIV_HALF);
+    PHASE2_NO_LOG("  CHIP_BITS        = %lu\r\n", (unsigned long)SPIKE_CHIP_BITS);
+    PHASE2_NO_LOG("  MARKER_BYTE      = 0x%02lX\r\n", (unsigned long)SPIKE_MARKER_BYTE);
+    PHASE2_NO_LOG("  STATUS           = 0x%08lX\r\n", (unsigned long)StatusReg);
+    PHASE2_NO_LOG("  READBACK_BYTE    = 0x%08lX\r\n", (unsigned long)ReadbackReg);
+    PHASE2_NO_LOG("  PAYLOAD_BYTES    = 0x%08lX\r\n", (unsigned long)PayloadBytesReg);
+    PHASE2_NO_LOG("  TOTAL_SHIFT_BITS = 0x%08lX\r\n", (unsigned long)TotalShiftBitsReg);
 
-    xil_printf("DBG: after InitSpikeProgrammer\r\n");
+    PHASE2_NO_LOG("DBG: after InitSpikeProgrammer\r\n");
 }
 
 #if LWIP_IPV6==1
 void print_ip6(char *msg, ip_addr_t *ip)
 {
-    print(msg);
-    xil_printf(" %x:%x:%x:%x:%x:%x:%x:%x\n\r",
+    PHASE2_NO_LOG(msg);
+    PHASE2_NO_LOG(" %x:%x:%x:%x:%x:%x:%x:%x\n\r",
            IP6_ADDR_BLOCK1(&ip->u_addr.ip6),
            IP6_ADDR_BLOCK2(&ip->u_addr.ip6),
            IP6_ADDR_BLOCK3(&ip->u_addr.ip6),
@@ -342,8 +343,8 @@ void print_ip6(char *msg, ip_addr_t *ip)
 #else
 void print_ip(char *msg, ip_addr_t *ip)
 {
-    print(msg);
-    xil_printf("%d.%d.%d.%d\n\r",
+    PHASE2_NO_LOG(msg);
+    PHASE2_NO_LOG("%d.%d.%d.%d\n\r",
                ip4_addr1(ip),
                ip4_addr2(ip),
                ip4_addr3(ip),
@@ -373,7 +374,7 @@ int IicPhyReset(void);
 
 int main()
 {
-    xil_printf("\r\nprog start\r\n");
+    PHASE2_NO_LOG("\r\nprog start\r\n");
 
 #if LWIP_IPV6==0
     ip_addr_t ipaddr, netmask, gw;
@@ -386,44 +387,44 @@ int main()
 
 #if defined (__arm__) && !defined (ARMR5)
 #if XPAR_GIGE_PCS_PMA_SGMII_CORE_PRESENT == 1 || XPAR_GIGE_PCS_PMA_1000BASEX_CORE_PRESENT == 1
-    xil_printf("DBG: before ProgramSi5324\r\n");
+    PHASE2_NO_LOG("DBG: before ProgramSi5324\r\n");
     ProgramSi5324();
-    xil_printf("DBG: after ProgramSi5324\r\n");
+    PHASE2_NO_LOG("DBG: after ProgramSi5324\r\n");
 
-    xil_printf("DBG: before ProgramSfpPhy\r\n");
+    PHASE2_NO_LOG("DBG: before ProgramSfpPhy\r\n");
     ProgramSfpPhy();
-    xil_printf("DBG: after ProgramSfpPhy\r\n");
+    PHASE2_NO_LOG("DBG: after ProgramSfpPhy\r\n");
 #endif
 #endif
 
 #ifdef XPS_BOARD_ZCU102
-    xil_printf("DBG: before IicPhyReset\r\n");
+    PHASE2_NO_LOG("DBG: before IicPhyReset\r\n");
     if (IicPhyReset()) {
-        xil_printf("ERROR: IicPhyReset failed\r\n");
+        PHASE2_NO_LOG("ERROR: IicPhyReset failed\r\n");
         return -1;
     }
-    xil_printf("DBG: after IicPhyReset\r\n");
+    PHASE2_NO_LOG("DBG: after IicPhyReset\r\n");
 #endif
 
-    xil_printf("DBG: before init_platform\r\n");
+    PHASE2_NO_LOG("DBG: before init_platform\r\n");
     init_platform();
-    xil_printf("DBG: after init_platform\r\n");
+    PHASE2_NO_LOG("DBG: after init_platform\r\n");
 
-    xil_printf("UDP CMD DMA + TM DMA application started\r\n");
+    PHASE2_NO_LOG("UDP CMD DMA + TM DMA application started\r\n");
 
-    xil_printf("DBG: before InitCmdDma\r\n");
+    PHASE2_NO_LOG("DBG: before InitCmdDma\r\n");
     if (InitCmdDma() != XST_SUCCESS) {
-        xil_printf("ERROR: InitCmdDma failed\r\n");
+        PHASE2_NO_LOG("ERROR: InitCmdDma failed\r\n");
         return -1;
     }
-    xil_printf("DBG: after InitCmdDma\r\n");
+    PHASE2_NO_LOG("DBG: after InitCmdDma\r\n");
 
-    xil_printf("DBG: before InitTmDma\r\n");
+    PHASE2_NO_LOG("DBG: before InitTmDma\r\n");
     if (InitTmDma() != XST_SUCCESS) {
-        xil_printf("ERROR: InitTmDma failed\r\n");
+        PHASE2_NO_LOG("ERROR: InitTmDma failed\r\n");
         return -1;
     }
-    xil_printf("DBG: after InitTmDma\r\n");
+    PHASE2_NO_LOG("DBG: after InitTmDma\r\n");
 
     /*
      * Configure the AXIS_SPIKE_PROGRAMMER AXI-Lite registers.
@@ -443,38 +444,38 @@ int main()
 #endif
 #endif
 
-    xil_printf("DBG: before print_app_header\r\n");
+    PHASE2_NO_LOG("DBG: before print_app_header\r\n");
     print_app_header();
-    xil_printf("DBG: after print_app_header\r\n");
+    PHASE2_NO_LOG("DBG: after print_app_header\r\n");
 
-    xil_printf("DBG: before lwip_init\r\n");
+    PHASE2_NO_LOG("DBG: before lwip_init\r\n");
     lwip_init();
-    xil_printf("DBG: after lwip_init\r\n");
+    PHASE2_NO_LOG("DBG: after lwip_init\r\n");
 
 #if (LWIP_IPV6 == 0)
-    xil_printf("DBG: before xemac_add, PLATFORM_EMAC_BASEADDR=0x%08lx\r\n",
+    PHASE2_NO_LOG("DBG: before xemac_add, PLATFORM_EMAC_BASEADDR=0x%08lx\r\n",
                (unsigned long)PLATFORM_EMAC_BASEADDR);
 
     if (!xemac_add(echo_netif, &ipaddr, &netmask,
                    &gw, mac_ethernet_address,
                    PLATFORM_EMAC_BASEADDR)) {
-        xil_printf("ERROR: xemac_add failed\r\n");
+        PHASE2_NO_LOG("ERROR: xemac_add failed\r\n");
         return -1;
     }
 
-    xil_printf("DBG: after xemac_add\r\n");
+    PHASE2_NO_LOG("DBG: after xemac_add\r\n");
 #else
-    xil_printf("DBG: before xemac_add IPv6, PLATFORM_EMAC_BASEADDR=0x%08lx\r\n",
+    PHASE2_NO_LOG("DBG: before xemac_add IPv6, PLATFORM_EMAC_BASEADDR=0x%08lx\r\n",
                (unsigned long)PLATFORM_EMAC_BASEADDR);
 
     if (!xemac_add(echo_netif, NULL, NULL, NULL,
                    mac_ethernet_address,
                    PLATFORM_EMAC_BASEADDR)) {
-        xil_printf("ERROR: xemac_add IPv6 failed\r\n");
+        PHASE2_NO_LOG("ERROR: xemac_add IPv6 failed\r\n");
         return -1;
     }
 
-    xil_printf("DBG: after xemac_add IPv6\r\n");
+    PHASE2_NO_LOG("DBG: after xemac_add IPv6\r\n");
 
     echo_netif->ip6_autoconfig_enabled = 1;
 
@@ -484,26 +485,26 @@ int main()
     print_ip6("\n\rBoard IPv6 address ", &echo_netif->ip6_addr[0].u_addr.ip6);
 #endif
 
-    xil_printf("DBG: before netif_set_default\r\n");
+    PHASE2_NO_LOG("DBG: before netif_set_default\r\n");
     netif_set_default(echo_netif);
-    xil_printf("DBG: after netif_set_default\r\n");
+    PHASE2_NO_LOG("DBG: after netif_set_default\r\n");
 
 #ifndef SDT
-    xil_printf("DBG: before platform_enable_interrupts\r\n");
+    PHASE2_NO_LOG("DBG: before platform_enable_interrupts\r\n");
     platform_enable_interrupts();
-    xil_printf("DBG: after platform_enable_interrupts\r\n");
+    PHASE2_NO_LOG("DBG: after platform_enable_interrupts\r\n");
 #endif
 
-    xil_printf("DBG: before netif_set_up\r\n");
+    PHASE2_NO_LOG("DBG: before netif_set_up\r\n");
     netif_set_up(echo_netif);
-    xil_printf("DBG: after netif_set_up\r\n");
+    PHASE2_NO_LOG("DBG: after netif_set_up\r\n");
 
 #if (LWIP_IPV6 == 0)
 #if (LWIP_DHCP==1)
-    xil_printf("DBG: before dhcp_start\r\n");
+    PHASE2_NO_LOG("DBG: before dhcp_start\r\n");
     dhcp_start(echo_netif);
     dhcp_timoutcntr = 240;
-    xil_printf("DBG: after dhcp_start\r\n");
+    PHASE2_NO_LOG("DBG: after dhcp_start\r\n");
 
     while (((echo_netif->ip_addr.addr) == 0) && (dhcp_timoutcntr > 0)) {
         xemacif_input(echo_netif);
@@ -511,8 +512,8 @@ int main()
 
     if (dhcp_timoutcntr <= 0) {
         if ((echo_netif->ip_addr.addr) == 0) {
-            xil_printf("DHCP Timeout\r\n");
-            xil_printf("Configuring default IP of 192.168.1.50\r\n");
+            PHASE2_NO_LOG("DHCP Timeout\r\n");
+            PHASE2_NO_LOG("Configuring default IP of 192.168.1.50\r\n");
             IP4_ADDR(&(echo_netif->ip_addr),  192, 168,   1, 50);
             IP4_ADDR(&(echo_netif->netmask), 255, 255, 255,  0);
             IP4_ADDR(&(echo_netif->gw),      192, 168,   1,  1);
@@ -524,19 +525,19 @@ int main()
     netmask.addr = echo_netif->netmask.addr;
 #endif
 
-    xil_printf("DBG: before print_ip_settings\r\n");
+    PHASE2_NO_LOG("DBG: before print_ip_settings\r\n");
     print_ip_settings(&ipaddr, &netmask, &gw);
-    xil_printf("DBG: after print_ip_settings\r\n");
+    PHASE2_NO_LOG("DBG: after print_ip_settings\r\n");
 #endif
 
-    xil_printf("DBG: before start_application\r\n");
+    PHASE2_NO_LOG("DBG: before start_application\r\n");
     if (start_application() != 0) {
-        xil_printf("ERROR: start_application failed\r\n");
+        PHASE2_NO_LOG("ERROR: start_application failed\r\n");
         return -1;
     }
-    xil_printf("DBG: after start_application\r\n");
+    PHASE2_NO_LOG("DBG: after start_application\r\n");
 
-    xil_printf("DBG: entering main receive loop\r\n");
+    PHASE2_NO_LOG("DBG: entering main receive loop\r\n");
 
     while (1) {
         if (TcpFastTmrFlag) {

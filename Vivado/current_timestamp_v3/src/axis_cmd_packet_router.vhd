@@ -483,17 +483,37 @@ BEGIN
                         M_SPIKE_TVALID <= FORWARD_VALID_V;
                         M_SPIKE_TLAST  <= FORWARD_LAST_V;
                     WHEN RT_DAC1 =>
-                        M_DAC1_TVALID  <= FORWARD_VALID_V;
-                        M_DAC1_TLAST   <= FORWARD_LAST_V;
+                        -- Deliver the terminal beat even if malformed. The
+                        -- full-frame DAC receiver rejects a bad TKEEP.
+                        M_DAC1_TVALID <= S_AXIS_TVALID;
+                        M_DAC1_TLAST <= FORWARD_LAST_V;
+                        IF S_AXIS_TKEEP(0) = '0' OR LAST_PAYLOAD_V /= S_AXIS_TLAST THEN
+                            M_DAC1_TKEEP <= "0";
+                        END IF;
                     WHEN RT_DAC2 =>
-                        M_DAC2_TVALID  <= FORWARD_VALID_V;
-                        M_DAC2_TLAST   <= FORWARD_LAST_V;
+                        -- Deliver the terminal beat even if malformed. The
+                        -- full-frame DAC receiver rejects a bad TKEEP.
+                        M_DAC2_TVALID <= S_AXIS_TVALID;
+                        M_DAC2_TLAST <= FORWARD_LAST_V;
+                        IF S_AXIS_TKEEP(0) = '0' OR LAST_PAYLOAD_V /= S_AXIS_TLAST THEN
+                            M_DAC2_TKEEP <= "0";
+                        END IF;
                     WHEN RT_DAC3 =>
-                        M_DAC3_TVALID  <= FORWARD_VALID_V;
-                        M_DAC3_TLAST   <= FORWARD_LAST_V;
+                        -- Deliver the terminal beat even if malformed. The
+                        -- full-frame DAC receiver rejects a bad TKEEP.
+                        M_DAC3_TVALID <= S_AXIS_TVALID;
+                        M_DAC3_TLAST <= FORWARD_LAST_V;
+                        IF S_AXIS_TKEEP(0) = '0' OR LAST_PAYLOAD_V /= S_AXIS_TLAST THEN
+                            M_DAC3_TKEEP <= "0";
+                        END IF;
                     WHEN RT_DAC4 =>
-                        M_DAC4_TVALID  <= FORWARD_VALID_V;
-                        M_DAC4_TLAST   <= FORWARD_LAST_V;
+                        -- Deliver the terminal beat even if malformed. The
+                        -- full-frame DAC receiver rejects a bad TKEEP.
+                        M_DAC4_TVALID <= S_AXIS_TVALID;
+                        M_DAC4_TLAST <= FORWARD_LAST_V;
+                        IF S_AXIS_TKEEP(0) = '0' OR LAST_PAYLOAD_V /= S_AXIS_TLAST THEN
+                            M_DAC4_TKEEP <= "0";
+                        END IF;
                     WHEN RT_ADC1 =>
                         M_ADC1_TVALID  <= FORWARD_VALID_V;
                         M_ADC1_TLAST   <= FORWARD_LAST_V;

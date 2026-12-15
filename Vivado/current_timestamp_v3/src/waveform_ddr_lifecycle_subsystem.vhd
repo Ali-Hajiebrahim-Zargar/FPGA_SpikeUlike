@@ -114,8 +114,8 @@ entity waveform_ddr_lifecycle_subsystem is
             := (others => '0');
 
         STOP_PENDING_O : out std_logic_vector(31 downto 0)
-            := (others => '0')
-
+            := (others => '0');
+        LOOP_ENABLE_I : in std_logic_vector(31 downto 0) := (others => '0')
     );
 
 end entity;
@@ -291,8 +291,8 @@ begin
 
             STOP_MASK_I => ddr_stop_s,
             FETCH_ADMIT_O => FETCH_ADMIT_O,
-            STOP_PENDING_O => stop_pending_s
-
+            STOP_PENDING_O => stop_pending_s,
+            LOOP_ENABLE_I => LOOP_ENABLE_I
         );
 
 end architecture;

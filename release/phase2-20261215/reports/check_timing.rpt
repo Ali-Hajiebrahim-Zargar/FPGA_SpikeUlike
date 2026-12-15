@@ -1,0 +1,190 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+--------------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version      : Vivado v.2025.1 (win64) Build 6140274 Thu May 22 00:12:29 MDT 2025
+| Date              : Tue Dec 15 18:03:37 2026
+| Host              : IITICB005LW006 running 64-bit major release  (build 9200)
+| Command           : check_timing -verbose -file C:/p2f_1215_170439_362/release/check_timing.rpt
+| Design            : Mercury_XU5_wrapper
+| Device            : xczu5ev-sfvc784
+| Speed File        : -2  PRODUCTION 1.30 05-15-2022
+| Design State      : Routed
+| Temperature Grade : I
+--------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+check_timing report
+
+Table of Contents
+-----------------
+1. checking no_clock (0)
+2. checking constant_clock (0)
+3. checking pulse_width_clock (0)
+4. checking unconstrained_internal_endpoints (0)
+5. checking no_input_delay (38)
+6. checking no_output_delay (49)
+7. checking multiple_clock (0)
+8. checking generated_clocks (0)
+9. checking loops (0)
+10. checking partial_input_delay (0)
+11. checking partial_output_delay (0)
+12. checking latch_loops (0)
+
+1. checking no_clock (0)
+------------------------
+ There are 0 register/latch pins with no clock.
+
+
+2. checking constant_clock (0)
+------------------------------
+ There are 0 register/latch pins with constant_clock.
+
+
+3. checking pulse_width_clock (0)
+---------------------------------
+ There are 0 register/latch pins which need pulse_width check
+
+
+4. checking unconstrained_internal_endpoints (0)
+------------------------------------------------
+ There are 0 pins that are not constrained for maximum delay.
+
+ There are 0 pins that are not constrained for maximum delay due to constant clock.
+
+
+5. checking no_input_delay (38)
+-------------------------------
+ There are 38 input ports with no input delay specified. (HIGH)
+
+ADC1_DOUTA
+ADC1_DOUTB
+ADC2_DOUTA
+ADC2_DOUTB
+ADC3_DOUTA
+ADC3_DOUTB
+ADC4_DOUTA
+ADC4_DOUTB
+DBG_DIG_BUF[0]
+DBG_DIG_BUF[10]
+DBG_DIG_BUF[11]
+DBG_DIG_BUF[12]
+DBG_DIG_BUF[13]
+DBG_DIG_BUF[14]
+DBG_DIG_BUF[15]
+DBG_DIG_BUF[16]
+DBG_DIG_BUF[17]
+DBG_DIG_BUF[18]
+DBG_DIG_BUF[1]
+DBG_DIG_BUF[2]
+DBG_DIG_BUF[3]
+DBG_DIG_BUF[4]
+DBG_DIG_BUF[5]
+DBG_DIG_BUF[6]
+DBG_DIG_BUF[7]
+DBG_DIG_BUF[8]
+DBG_DIG_BUF[9]
+HPU_AUX_PAER_ADDR[0]
+HPU_AUX_PAER_ADDR[1]
+HPU_AUX_PAER_ADDR[2]
+HPU_AUX_PAER_ADDR[3]
+HPU_AUX_PAER_ADDR[4]
+HPU_AUX_PAER_ADDR[5]
+HPU_AUX_PAER_ADDR[6]
+HPU_AUX_PAER_ADDR[7]
+HPU_AUX_PAER_ADDR[8]
+HPU_AUX_PAER_REQ
+SPIKE_CHIP_Q
+
+ There are 0 input ports with no input delay but user has a false path constraint.
+
+
+6. checking no_output_delay (49)
+--------------------------------
+ There are 43 ports with no output delay specified. (HIGH)
+
+ADC1_A[0]
+ADC1_A[1]
+ADC1_A[2]
+ADC1_CS
+ADC1_SCLK
+ADC2_A[0]
+ADC2_A[1]
+ADC2_A[2]
+ADC2_CS
+ADC2_SCLK
+ADC3_A[0]
+ADC3_A[1]
+ADC3_A[2]
+ADC3_CS
+ADC3_SCLK
+ADC4_A[0]
+ADC4_A[1]
+ADC4_A[2]
+ADC4_CS
+ADC4_SCLK
+C0_DDR4_reset_n
+DAC1_DIN
+DAC1_LDAC_N
+DAC1_SCLK
+DAC1_SYNC_N
+DAC2_DIN
+DAC2_LDAC_N
+DAC2_SCLK
+DAC2_SYNC_N
+DAC3_DIN
+DAC3_LDAC_N
+DAC3_SCLK
+DAC3_SYNC_N
+DAC4_DIN
+DAC4_LDAC_N
+DAC4_SCLK
+DAC4_SYNC_N
+HPU_AUX_PAER_ACK
+SPIKE_CHIP_CLK
+SPIKE_CHIP_DATA
+SPIKE_CHIP_LATCH
+SPIKE_SUCCESS_LED
+power_up_bias_gen
+
+ There are 2 ports with no output delay but user has a false path constraint (MEDIUM)
+
+LED_N_PL[0]
+LED_N_PL[1]
+
+ There are 4 ports with no output delay but with a timing clock defined on it or propagating through it (LOW)
+
+ETH_CLK10
+ETH_CLK125
+ETH_CLK125_90
+ETH_CLK25
+
+
+7. checking multiple_clock (0)
+------------------------------
+ There are 0 register/latch pins with multiple clocks.
+
+
+8. checking generated_clocks (0)
+--------------------------------
+ There are 0 generated clocks that are not connected to a clock source.
+
+
+9. checking loops (0)
+---------------------
+ There are 0 combinational loops in the design.
+
+
+10. checking partial_input_delay (0)
+------------------------------------
+ There are 0 input ports with partial input delay specified.
+
+
+11. checking partial_output_delay (0)
+-------------------------------------
+ There are 0 ports with partial output delay specified.
+
+
+12. checking latch_loops (0)
+----------------------------
+ There are 0 combinational latch loops in the design through latch input
+
+

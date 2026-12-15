@@ -149,7 +149,9 @@ entity waveform_dac_subsystem_phase2 is
         legacy_start_mask_i : in std_logic_vector(31 downto 0);
         global_time_i : in std_logic_vector(63 downto 0);
         last_applied_time_o : out std_logic_vector(2047 downto 0);
-        last_applied_valid_o : out std_logic_vector(31 downto 0)
+        last_applied_valid_o : out std_logic_vector(31 downto 0);
+        loop_enable_i : in std_logic_vector(31 downto 0) := (others => '0');
+        ddr_underflow_o : out std_logic_vector(31 downto 0) := (others => '0')
     );
 end entity;
 
@@ -331,7 +333,8 @@ begin
             DAC_QUIESCE_REQ_O => dac_request,
             DAC_QUIESCENT_I => dac_safe,
             FETCH_ADMIT_O => fetch_admit,
-            STOP_PENDING_O => stop_pending
+            STOP_PENDING_O => stop_pending,
+            LOOP_ENABLE_I => loop_enable_i
         );
 
     sample_interface : entity work.dac_ddr_sample_interface_32ch
@@ -436,7 +439,9 @@ begin
             progress_stopped_o => p_stopped,
             progress_finished_o => p_finished,
             progress_finished_pulse_o => p_finished_pulse,
-            progress_protocol_error_o => p_error
+            progress_protocol_error_o => p_error,
+            loop_enable_i => loop_enable_i,
+            ddr_underflow_o => ddr_underflow_o
         );
 
     atomic_start : entity work.waveform_atomic_start_controller
@@ -449,7 +454,7 @@ begin
             CMD_MASK_I => a_cmd_mask,
             SOURCE_DDR_I => f_source_ddr,
             DESCRIPTOR_VALID_I => a_descriptor_valid,
-            SCHED_ARMED_I => atomic_start_sched_armed_i,
+            SCHED_ARMED_I => f_armed and f_valid,
             PROGRESS_READY_I => p_start_ready,
             BANK_ENABLE_I => bank_enable,
             STOP_BLOCK_I => stop_request or stop_busy or stop_pending or dac_request or control_block_s,

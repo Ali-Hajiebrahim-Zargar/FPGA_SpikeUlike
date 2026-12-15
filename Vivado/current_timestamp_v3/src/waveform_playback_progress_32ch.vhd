@@ -31,7 +31,8 @@ entity waveform_playback_progress_32ch is
         STOPPED_O : out std_logic_vector(31 downto 0);
         FINISHED_O : out std_logic_vector(31 downto 0);
         FINISHED_PULSE_O : out std_logic_vector(31 downto 0);
-        PROTOCOL_ERROR_O : out std_logic_vector(31 downto 0)
+        PROTOCOL_ERROR_O : out std_logic_vector(31 downto 0);
+        LOOP_ENABLE_I : in std_logic_vector(31 downto 0) := (others => '0')
     );
 
 end entity;
@@ -76,7 +77,8 @@ begin
                 STOPPED_O => STOPPED_O(ch),
                 FINISHED_O => FINISHED_O(ch),
                 FINISHED_PULSE_O => FINISHED_PULSE_O(ch),
-                PROTOCOL_ERROR_O => PROTOCOL_ERROR_O(ch)
+                PROTOCOL_ERROR_O => PROTOCOL_ERROR_O(ch),
+            LOOP_ENABLE_I => LOOP_ENABLE_I(ch)
             );
 
     end generate;

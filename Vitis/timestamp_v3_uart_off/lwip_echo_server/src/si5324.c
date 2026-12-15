@@ -1,3 +1,4 @@
+#define PHASE2_NO_LOG(...) ((void)0)
 /*
  * Copyright (C) 2013 - 2019 Xilinx, Inc.
  * All rights reserved.
@@ -145,7 +146,7 @@ int MuxInit(XIIC_LIB *I2cLibInstancePtr)
 	Status = I2cWriteData(I2cLibInstancePtr,
 				WrBuffer, 1, IIC_MUX_ADDRESS);
 	if (Status != XST_SUCCESS) {
-		xil_printf("Si5324: Writing failed\n\r");
+		PHASE2_NO_LOG("Si5324: Writing failed\n\r");
 		return XST_FAILURE;
 	}
 
@@ -161,13 +162,13 @@ int ProgramSi5324(void)
 
 	Status = I2cSetupHardware(&I2cLibInstance);
 	if (Status != XST_SUCCESS) {
-		xil_printf("Si5324: Configuring HW failed\n\r");
+		PHASE2_NO_LOG("Si5324: Configuring HW failed\n\r");
 		return XST_FAILURE;
 	}
 
 	Status = MuxInit(&I2cLibInstance);
 	if (Status != XST_SUCCESS) {
-		xil_printf("Si5324: Mux Init failed\n\r");
+		PHASE2_NO_LOG("Si5324: Mux Init failed\n\r");
 		return XST_FAILURE;
 	}
 
@@ -177,7 +178,7 @@ int ProgramSi5324(void)
 
 		Status = I2cWriteData(&I2cLibInstance, WrBuffer, 2, IIC_SLAVE_ADDR);
 		if (Status != XST_SUCCESS) {
-			xil_printf("Si5324: Writing failed\n\r");
+			PHASE2_NO_LOG("Si5324: Writing failed\n\r");
 			return XST_FAILURE;
 		}
 	}

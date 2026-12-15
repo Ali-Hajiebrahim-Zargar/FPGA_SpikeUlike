@@ -89,7 +89,9 @@ entity dac8568_playback_managed_32ch_phase2 is
         progress_stopped_o : out std_logic_vector(31 downto 0);
         progress_finished_o : out std_logic_vector(31 downto 0);
         progress_finished_pulse_o : out std_logic_vector(31 downto 0);
-        progress_protocol_error_o : out std_logic_vector(31 downto 0)
+        progress_protocol_error_o : out std_logic_vector(31 downto 0);
+        loop_enable_i : in std_logic_vector(31 downto 0) := (others => '0');
+        ddr_underflow_o : out std_logic_vector(31 downto 0) := (others => '0')
     );
 
 end entity;
@@ -172,7 +174,8 @@ begin
             sample_accepted_o => s_accepted,
             sample_applied_o => s_applied,
             sample_admit_i => s_admit,
-            sample_retire_i => s_finished_pulse
+            sample_retire_i => s_finished_pulse,
+            ddr_underflow_o => ddr_underflow_o
         );
 
     progress : entity work.waveform_playback_progress_32ch
@@ -204,7 +207,8 @@ begin
             STOPPED_O => progress_stopped_o,
             FINISHED_O => progress_finished_o,
             FINISHED_PULSE_O => s_finished_pulse,
-            PROTOCOL_ERROR_O => progress_protocol_error_o
+            PROTOCOL_ERROR_O => progress_protocol_error_o,
+            LOOP_ENABLE_I => loop_enable_i
         );
 
 end architecture;

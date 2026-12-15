@@ -1,3 +1,139 @@
+# SpikeUlike FPGA — Phase 2 integration release candidate (2026-12-15)
+
+**Build and simulation accepted; physical board validation pending.** This branch preserves the entire local Phase 2 development history, the exact source integration used for the routed FPGA, the final Ethernet-only Vitis application, the Windows GUI, and the corresponding build artifacts. It does not claim that the new firmware has been booted on a physical board. The prior README follows this release record for historical reference.
+
+## 1. Scope and hardware
+
+- Enclustra Mercury XU5 (ME-XU5-5EV-2I-D12E) on Mercury+ PE1; Zynq UltraScale+ `xczu5ev-sfvc784-2-i`.
+- Vivado/Vitis 2025.1; PL clock 100 MHz (10 ns timestamp ticks).
+- Four AD7266 ADCs, six selectable A/B pairs per chip (12 channel labels per ADC, 48 total); four DAC8568A devices, eight outputs per chip (32 total).
+- Existing SpikeUlike ASIC programming and HPU event readout remain supported. Phase 2 introduces independently configured ADC acquisition periods, buffered ADC telemetry, a shared 64-bit time base, PS-DDR-backed arbitrary waveform playback, upload/control/status commands and updated GUI.
+- Ethernet is the PC/board transport. No application UART I/O is intended. Existing UART hardware is not removed from the FPGA/XSA.
+
+## 2. Preserved Phase 1 functions
+
+ASIC configuration retains 3371 chip bits (422 payload bytes), inserted C5 marker, 3379 serial clocks, 1 MHz programming clock and active-low 1 ms LATCH. Marker-qualified W10 bias power is sticky; 19 digital debug inputs and 32 DAC activity signals are retained. The AH13 debug input confirmation is required for rebuild. HPU monitoring uses registers C0/C4/C8/CC/D0 (signature 0x534D0001); HPU RX configuration 0x140A0203, active-high REQ/ACK, release/set/sample fields 20/10/2. Existing BRAM DAC commands, legacy TC V1 and extended ASIC TC V2 remain supported. No new physical validation of these features is implied.
+
+## 3. Shared global timestamp
+
+The 64-bit `global_timestamp_64` increments every 100 MHz PL cycle. HPU PAER event capture carries global time through its timestamped FIFO and arbitration/AXI-stream sideband while preserving the original native timestamp. The HPU asynchronous FIFO transports global64/native32/event32; adapter FIFO buffers 4096 records. ADC timestamp marks conversion start (CS falling); DAC status time marks actual normal sample LDAC application, excluding stop-zero operations. It is not analog settling time. TM V4 captures timestamp at the packet boundary, with a fallback timestamp when no real-event sideband is available. Firmware-only waveform upload acknowledgments use zero time, not a physical event timestamp. The GUI parses V4 as a 64-bit time and retains legacy formats.
+
+## 4. ADC configuration and buffering
+
+Each ADC has an independent mask and period (32-bit number of 100 MHz ticks). The default period is 1000 ticks (100 k conversions/s, two samples per conversion). Minimum implemented period is 146 ticks; the theoretical scheduler limit is about 684.9 k conversions/s per chip, not a demonstrated board or network throughput. Divide the conversion rate by the number of enabled pairs to obtain per-channel sample rate. Each driver has a 1024-record FIFO with timestamp, pair identity and two 12-bit samples, independent AXI-stream serialization, occupancy, saturating dropped-record counter, active mask, busy and config-error status. Acquisition does not wait on telemetry; full FIFO drops newest records. Commands apply at safe acquisition boundaries. A one-byte mask is backward-compatible; five bytes set mask and big-endian period32. Valid mask bits are 7..2. ADC status is queried through HPU source 09: payload `03 selector`, selector=chip*3+field (0..11); reply `83 selector 00 00 data32`. Field 0 includes mask[31:24], busy[17], config-error[16], occupancy[15:0]; field 1 is period; field 2 is dropped count. Invalid selector/length returns a typed error.
+
+## 5. DAC and PS DDR4 waveform architecture
+
+The waveform pool is PS DDR, **not** the separate PL DDR controller. Linker symbols reserve `[0x40000000, 0x60000000)` (512 MiB) shared by 32 channels; application low-memory region is limited below the pool. The pool holds up to 268,435,456 unsigned 16-bit samples before alignment/fragmentation overhead. PS allocates aligned/padded 64-byte blocks, stores samples little-endian, flushes cache and publishes an immutable descriptor. Memory is retained until confirmed coordinated stop; ambiguous commit/stop can quarantine memory until reset. The FPGA DDR reader uses a 128-bit AXI read path via PS HPC0, a single outstanding validated burst, max 16 beats, no 4 KiB boundary crossing, response/ID/last validation, unpacking and four banks of eight 256-sample per-channel prefetch FIFOs. Lifecycle logic blocks new reads on stop, drains the owner and accepted DAC work, then clears FIFO before reuse.
+
+Per-bank sample interface and source selector arbitrate BRAM or DDR with one pop owner; DDR/BRAM switching is guarded by quiescence. Scheduler, SPI and LDAC manage actual DAC application; progress tracks total/accepted/applied/remaining, finite completion after the last physical application, grouped start eligibility and fault/status. Natural single-shot completion holds last code; explicit stop drives zero. Loop counters represent the current iteration. Atomic start means all eligible channels in a command start or none; not simultaneous analog outputs across shared SPI buses. Deadline starvation/overrun are reported; periods may stretch. A missing AXI termination or fail-stop may require reset. The previous combinational feedback through `dac_safe -> f_mode_safe -> mode_ready -> mode_fire -> DDR_FETCH_WANT -> dac_safe` was eliminated in `dac_sample_source_selector.vhd`; the six-file Task 89 checkpoint is `0780fb5f9db04d50fb895518ee6aa72c38385415`.
+
+Legacy DAC BRAM storage and control are retained: local channel 0..7, load opcode 00..07 with flags and period32 and 16-bit samples, stop 08..0F, group start 10, group stop 11. New DDR operations are described below. Each DAC chip shares a SPI bus, and neither analog settling nor maximum aggregate sustained waveform bandwidth has been measured on hardware.
+
+## 6. Transport protocol
+
+All multi-byte wire fields are big-endian. TC V1: `01 SEQ SOURCE LEN_MINUS_1 DATA` (1..256 bytes). Extended TC V2: `02 SEQ 00 LEN_HI LEN_LO DATA` (257..422 bytes, ASIC only). TM V4: `04 SEQ TIME64 SOURCE LEN_MINUS_1 DATA` (12-byte header); legacy TM V1/V3 parsing is retained. DAC source IDs 01..04. ADC legacy payload consists of two three-byte labeled samples. Firmware forwards existing HPU and ADC traffic. See [the detailed integration protocol](docs/phase2-candidate-protocol.md) for precise flags and limitations.
+
+| Hex opcode | Payload after opcode | Purpose |
+|---|---|---|
+| 30 | ch, token, loop, period32, count32, CRC32 | begin upload |
+| 31 | ch, token, offset32, 1..124 samples | chunk |
+| 32 | ch, token | commit |
+| 33 | ch, token | abort incomplete upload |
+| 20 | ch, token, loop, period32, physical address32, count32 | internal PS-to-PL descriptor only; blocked at UDP ingress |
+| 21 | mask, token | start armed DDR channels |
+| 22 | ch, token | query |
+| 23 | mask, token | coordinated stop |
+
+CRC32 IEEE covers original big-endian sample bytes; chunks are ordered, last chunk can be retried. Upload status/ack uses 20-byte payloads, opcode OR 0x80, token, status, argument, flags, fault flags, two reserved bytes and three 32-bit fields. Flags: DDR, loop, armed, running, finished, stopped, fault, last timestamp valid (bits 0..7); fault bits 0/1 are bank overrun/deadline starvation. Hardware query fields are total/applied/remaining; upload replies use upload progress. Zero status is success. One waveform upload client endpoint per boot; do not assume arbitrary replays are idempotent. Eight-bit tokens and UDP are not a full session/replay-protection protocol. The system is for a trusted isolated lab network, not an authenticated Internet service.
+
+## 7. Ethernet and UART
+
+PS GEM0, RGMII MIO 26..37, MDIO MIO 76..77, KSZ9031RNX PHY address 3, GEM1 disabled. Static IP `192.168.1.50`, UDP port `5001`, lwIP220 v1.2 raw API, IPv4, DHCP/IPv6 disabled, link-speed auto-negotiation. The final BSP imported the working Phase 1 `lib_info` and `lib_config` sections, regenerated from the **new** XSA and registered lwIP. The library settings are archived in `docs/phase2-release/bsp-library-sections.yaml` (not a substitute for XSA-generated hardware configuration).
+
+Enclustra's [Gigabit Ethernet Application Note, chapter 2](https://github.com/enclustra/GigabitEthernetAppNote/blob/master/Chapter-2-PHY_configuration.md) and [chapter 6](https://github.com/enclustra/GigabitEthernetAppNote/blob/master/Chapter-6-PS-Ethernet.md), and Mercury XU5 User Manual V09 table 31, are the basis of the board-specific PHY patch. MMD device 2: reg 04 = 0077 (mask 00FF); 05 = 7777; 06 = 7777; 08 = 03CF (mask 03FF, RX clock code 15/TX code 30). Patch adds Micrel identification, checks exact GEM/PHY/model, bounded reset/negotiation, MDIO return codes and masked skew readback. It adapts the 2025.1 driver rather than replacing it with an older generic example. See `Vitis/timestamp_v3_uart_off/phy/README.md` and the licensed patch. Patched driver SHA256: `8258C184250C98F576E69EEA9148F89DD34B356BF48A8C3E097266716CD32648`. This proves the patch contents, not physical MDIO readback. The existing MAC configuration is retained; unique EEPROM-derived MAC provisioning was not newly implemented.
+
+Application and FSBL BSP `outbyte(char c)` becomes a no-op; `inbyte(void)` returns zero, not a blocking hardware receive. Application direct diagnostic output calls are compiled out with `PHASE2_NO_LOG`, and conditional UART16550 setup removed. The final application source is imported from the actually compiled workspace, not the earlier candidate `echo.c`. The successful ELF disassembly gate found no direct `b`/`bl` to `XUartPs_SendByte` or `XUartPs_RecvByte`. UART driver files remain for BSP compatibility; hardware UART init in generated PS startup and electrical silence are not proven by this gate. No global installation was changed.
+
+## 8. GUI
+
+Qt 6.12.0 MinGW x64, GCC 13.1.0, CMake Release. GUI supports independent ADC rate configuration/readback, 64-bit capture times, DAC channel selection, arbitrary/non-periodic waveform sample import from CSV (decimal unsigned codes 0..65535), requested sample rate, single-shot/loop, upload progress, query/stop, legacy controls. CSV import is implemented; an interactive waveform drawing editor is not implemented. Stop-and-wait UDP upload retries use 600 ms intervals and a maximum of 30 retries. Protocol tests were compiled with `-UNDEBUG`, not default disabled Release assertions. Deployed Windows executable and Qt runtime were generated using `windeployqt`; the repository publishes the project executable, not the third-party Qt/MinGW DLLs. Recreate the runtime locally as in section 10; copying the executable alone to another PC is insufficient.
+
+## 9. Development and validation chronology (December 10–15, 2026)
+
+- Phase 1 checkpoint: HPU/ASIC programmer, monitor, timestamp and Ethernet/UART baseline. Global timestamp and HPU event FIFO integration followed by independent ADC driver and status tests (four distinct periods, stalls, drop-newest accounting; 47 conversions, 27 dropped, 20 retained in depth-4 test).
+- ADC full implementation checkpoint: WNS +0.475 ns, WHS +0.010 ns; earlier checkpoints are not final implementation evidence. DDR pool/linker probe, descriptor/AXI reader/unpacker/prefetch and lifecycle added in commits 006b924 and 636f6d7; dormant DDR full build c3e2d3c. DAC scheduler/sample arbitration b56f4b7, progress controller 6c1f23b3, atomic start and integrated timestamp checkpoint 0780fb5. The latter removed the feedback loop; OOC synth WNS +3.629 ns, WHS +0.046 ns, 20,148 LUTs, 14,881 FFs and six BRAM36 equivalents. These are OOC figures, not the final board totals.
+- Integration candidate: 24-file overlay of RTL, block design, firmware, GUI and tests. Portable allocator/CRC and C++ protocol helper tests passed during preparation. Original source repository was untouched while Windows build ran in an isolated stage.
+- Initial Windows runner failed because a PowerShell function parameter shadowed the simulation work directory. The Router test then reported PASS but did not terminate with `-runall`; bounded 21 us Tcl simulation resolved it. Tcl uses forward slash/relative paths, not unescaped Windows backslashes. No RTL change was needed for these runner issues.
+- Final XSim results: seven tests passed (table below). Full Vivado BD, synthesis, implementation, bitstream and XSA completed. Final routed timing WNS +0.198 ns, WHS +0.010 ns; gate required zero timing loops/latch loops/no-clock/unconstrained internal endpoints, no DRC errors or critical warnings and all specified constraints met. See actual archived reports for complete utilization, timing, route, DRC and methodology. External timing constraints and board electrical verification remain incomplete.
+- Vitis: new workspace creation initially failed because it was pre-created with scripts and lacked metadata; fixed by letting Vitis initialize it. `update_path` alone did not add lwIP. Importing the Phase 1 library settings and regenerating succeeded. PHY patch installed and UART TX/RX suppressed in both domains. A workspace lock between separate Vitis sessions was resolved by a single-session build. Platform and application returned 0, lwIP configuration matched, PHY/UART patches survived, ELF DDR reservation and direct UART call checks passed. Bootgen created and read the three-partition boot image.
+- GUI: Qt SDK discovery initially required MSVC only; existing `C:\Qt\6.12.0\mingw_64` was located. MinGW Release build passed; CTest `protocol_compatibility` 1/1 PASS; Qt deployment succeeded. Warnings include two misleading-indentation warnings, optional Vulkan headers missing and optional D3D12/TLS deployment components missing. BSP warning includes `S1GDiv0` initializer; warnings are not evidence of physical network failure or success.
+
+| Final XSim test | Result |
+|---|---|
+| tb_waveform_playback_progress | PASS |
+| tb_waveform_ddr_32ch_integration | PASS |
+| tb_waveform_atomic_start_controller | PASS |
+| tb_dac_atomic_start_integration | PASS |
+| tb_waveform_dac_subsystem_phase2 | PASS |
+| tb_axis_cmd_packet_router | PASS (legacy V1, ASIC V2 422 bytes, invalid route) |
+| tb_phase2_dac_board | PASS (malformed load, 257-sample single shot/4 KiB crossing, loop/stop, legacy BRAM/init) |
+
+| Final release gate | Result |
+|---|---|
+| Vivado implementation, bitstream and XSA | PASS |
+| Vitis new-XSA BSP/FSBL/application | PASS |
+| Enclustra patch SHA and UART source/direct-call checks | PASS |
+| DDR linker reservation | PASS |
+| BOOT.BIN generation and header read | PASS |
+| GUI compilation, CTest, deployment | PASS |
+| Physical board boot, Ethernet, ADC/DAC analog, HPU and UART electrical behavior | NOT TESTED |
+
+## 10. Repository layout, build and deployment
+
+- `Vivado/current_timestamp_v3/`: canonical RTL, block design, constraints, HPU patch, rebuild Tcl and simulations.
+- `Vitis/timestamp_v3_uart_off/`: canonical final firmware and PHY/UART patch installers. `Vitis/phase2_waveform/`: waveform helpers and tests.
+- `GUI/cpp_qt6_realtime_v1/`: updated Qt GUI and tests.
+- `docs/phase2-release/`: source integration manifest, library settings, successful build helper scripts and selected validation evidence. These preserve the actual workflow and are not a claim of a fully automated clean-machine build.
+- `release/phase2-20261215/`: project-generated bitstream, XSA, FSBL, application ELF, BOOT.BIN, GUI executable, original BIF, relative SHA256 manifest and Vivado reports. Generated caches, routed DCP, full vendor SDK/BSP and Qt runtime DLLs are intentionally excluded.
+
+**FPGA:** Vivado 2025.1; prepare the pinned HPU source `c4599a5f6c438788329e034e389e806f71ab9554` with `hpu_phase2_timestamp.patch` (SHA256 `85C1EFA21FF766B9C9BC92A29A722F31D0FD9E36F504C238ED230ADEA2295076`) and Enclustra reference design `e0be68be701cb4f48b0fc043bb6f7fcc881499e3`. Follow the existing Vivado README; set `XU5_AH13_DEBUG_CONFIRMED=1` only for confirmed board wiring. Run `rebuild_project_from_repo.tcl` with fresh project directory, patched HPU and Enclustra paths. Then use `docs/phase2-release/build_fpga.tcl` with generated XPR and output directory. Simulation compilation uses VHDL-2008 in dependency order; use the archived simulation helper, with finite router run. Avoid rebuilding for deployment of the archived binaries.
+
+**Vitis:** fresh, nonexistent short workspace directory; standalone 64-bit gcc platform `platform`, `psu_cortexa53_0`, domain `standalone_psu_cortexa53_0` and FSBL. Use Vitis CLI 2025.1; create platform from new XSA. Merge archived library sections into the newly generated app-domain `bsp.yaml` only (adapt installed tool paths as needed), then regenerate the BSP. Apply `phy/Apply-XU5-PHY-Patch.ps1 -Workspace <workspace> -Install`, `Disable-XU5-UART-Output.ps1 -Workspace <workspace> -Install` and `docs/phase2-release/Disable-Phase2-UART-Input.ps1 -Workspace <workspace>`. Build platform and app in one session, preserving generated component metadata and importing canonical source files except `app.yaml` and `.clangd`. The archived `finish_phase2.py` documents the successful session; it uses workspace/source/Phase1 environment variables and a Phase1 lwIP comparison, not a standalone fresh-workspace installer. Do not regenerate BSP after installing patches without verifying/reapplying them. Bootgen `-arch zynqmp -image phase2.bif -o BOOT.BIN -w on`; BIF includes FSBL, PL bitstream, app A53-0 EL3. Inspect `bootgen -arch zynqmp -read BOOT.BIN` and validate ELF load ranges before deployment.
+
+**GUI:** from PowerShell, with the matching compiler and Qt kit on PATH:
+
+```powershell
+$Qt = 'C:\Qt\6.12.0\mingw_64'
+$Mingw = 'C:\Qt\Tools\mingw1310_64\bin'
+$env:PATH = "$Mingw;$Qt\bin;$env:PATH"
+cmake -S GUI/cpp_qt6_realtime_v1 -B C:/phase2_gui_build -G 'MinGW Makefiles' -DXU5_BUILD_GUI=ON -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$Qt" "-DCMAKE_CXX_COMPILER=$Mingw/g++.exe" "-DCMAKE_MAKE_PROGRAM=$Mingw/mingw32-make.exe" '-DCMAKE_CXX_FLAGS_RELEASE=-O2 -UNDEBUG'
+cmake --build C:/phase2_gui_build --parallel
+ctest --test-dir C:/phase2_gui_build --output-on-failure
+& "$Qt\bin\windeployqt.exe" --release --compiler-runtime C:/phase2_gui_build/bin/Mercury_XU5_GUI.exe
+```
+
+## 11. Exact build artifacts and local provenance
+
+Successful Windows hardware stage `C:\p2f_1215_170439_362`; Vitis workspace `C:\p2v_1215_181605_995`; GUI build `C:\p2gui_1215_183206_230`. Original Phase 1 and prior local checkpoint preserved. Actual deployment folder `C:\p2f_1215_170439_362\release\Ethernet_UART_OFF`.
+
+| Artifact | SHA256 |
+|---|---|
+| Mercury_XU5_Phase2.bit | 483345953010C0EB203AEB7CD3CF38BD092D2E87874CC0EC90BE1E7260E1E284 |
+| Mercury_XU5_Phase2.xsa | E8F2F740AD86CCA36F7751DA08875067BE86BAF4623D912B127245DCE7687A30 |
+| fsbl.elf | 152EACAE58A1C81617A97050BC82B6B82522CDA5BE317518CA01C1F8E1132614 |
+| lwip_echo_server.elf | 7D333624DFD1AB691D7C37F8723E942F3C67C8DF46C244EA48E2D3CA23AD926D |
+| BOOT.BIN | 916CBB677837998626F5A61255AAA7568293D1EE9D4F079F055A5FFFBC320948 |
+
+GUI executable hash and all published artifact hashes are recorded in `release/phase2-20261215/SHA256SUMS.txt`. Hashes describe the built candidate, not independently reproduced builds. Prior source snapshot SHA256 `95E4260C1B366B75557349ABDBE3F4F076E3B73C02B9022A7609F0BE3AE0E768`; original overlay package SHA256 `FF7D9E1E6C146608841C484697E198205372F226C147D7B9630F1989E20CC82C`. The overlay manifest describes the *pre-UART-application-finalization* source; exact compiled application sources are included separately as canonical final files.
+
+## 12. Physical validation and remaining limitations
+
+Back up existing SD card boot files. Use the archived BOOT.BIN for first boot and a directly connected isolated Ethernet interface (PC static IP e.g. 192.168.1.10/24). Confirm link, ping 192.168.1.50, UDP command/response on port 5001, then GUI. Keep DAC outputs disconnected from sensitive circuits for initial tests. Verify independent ADC periods and drop counters, DDR upload integrity, single shot/loop/stop, all channels, actual analog outputs, HPU event capture and timestamp correlation, ASIC programming and bias power, Ethernet negotiation/link recovery and UART silence with appropriate instrumentation. Verify actual sustained throughput, MDIO skew readback and external board timing; current simulation/build status does not establish these. Do not call this a physical-board-validated release until those tests pass. No hardware programming or Git history rewrite was performed by publication.
+
+---
+
+## Historical README (before the Phase 2 release)
 # FPGA SpikeUlike — Mercury XU5 / PE1 Ethernet control and telemetry
 
 ## Modified hardware — current Phase 1 candidate (December 10, 2026)

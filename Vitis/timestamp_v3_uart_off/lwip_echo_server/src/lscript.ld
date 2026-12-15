@@ -13,7 +13,7 @@ _EL2_STACK_SIZE = DEFINED(_EL2_STACK_SIZE) ? _EL2_STACK_SIZE : 1024;
 MEMORY
 {
 	psu_ddr_1_memory_1 : ORIGIN = 0x800000000, LENGTH = 0x80000000
-	psu_ddr_0_memory_0 : ORIGIN = 0x0, LENGTH = 0x7ff00000
+	psu_ddr_0_memory_0 : ORIGIN = 0x0, LENGTH = 0x40000000
 	ddr4_memory_0 : ORIGIN = 0x400000000, LENGTH = 0x40000000
 	psu_qspi_linear_0_memory_0 : ORIGIN = 0xc0000000, LENGTH = 0x20000000
 	psu_ocm_ram_0_memory_0 : ORIGIN = 0xfffc0000, LENGTH = 0x40000
@@ -323,3 +323,30 @@ _SDA2_BASE_ = __sdata2_start + ((__sbss2_end - __sdata2_start) / 2 );
 
 _end = .;
 }
+
+
+/*
+ * Phase 2 waveform memory reservation.
+ * Application sections must not overlap waveform storage.
+ */
+
+__waveform_ddr_start = 0x40000000;
+__waveform_ddr_end   = 0x60000000;
+__waveform_ddr_size  = 0x20000000;
+
+ASSERT(
+    ORIGIN(psu_ddr_0_memory_0) +
+    LENGTH(psu_ddr_0_memory_0) <= __waveform_ddr_start,
+    "Application memory overlaps waveform DDR"
+)
+
+ASSERT(
+    _end <= __waveform_ddr_start,
+    "Application end exceeds reserved memory limit"
+)
+
+ASSERT(
+    __waveform_ddr_end - __waveform_ddr_start ==
+    __waveform_ddr_size,
+    "Waveform DDR size mismatch"
+)

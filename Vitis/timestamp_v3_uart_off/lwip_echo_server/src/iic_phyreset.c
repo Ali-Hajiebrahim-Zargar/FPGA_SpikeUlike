@@ -1,3 +1,4 @@
+#define PHASE2_NO_LOG(...) ((void)0)
 /*
  * Copyright (C) 2016 - 2022 Xilinx, Inc.
  * Copyright (C) 2022 - 2023 Advanced Micro Devices, Inc.
@@ -114,7 +115,7 @@ int IicPhyReset(void)
 	/* Wait until bus is idle */
 	while (XIicPs_BusIsBusy(&I2c0InstancePtr));
 
-	xil_printf("IIC PHY reset on ZCU102 successful \n\r");
+	PHASE2_NO_LOG("IIC PHY reset on ZCU102 successful \n\r");
 
 	return XST_SUCCESS;
 }

@@ -1,0 +1,19 @@
+Start testing: Dec 15 18:32 W. Europe Standard Time
+----------------------------------------------------------
+1/1 Testing: protocol_compatibility
+1/1 Test: protocol_compatibility
+Command: "C:/p2gui_1215_183206_230/xu5_protocol_tests.exe"
+Directory: C:/p2gui_1215_183206_230
+"protocol_compatibility" start time: Dec 15 18:32 W. Europe Standard Time
+Output:
+----------------------------------------------------------
+PHASE2_PROTOCOL_TEST_PASS
+<end of output>
+Test time =   0.14 sec
+----------------------------------------------------------
+Test Passed.
+"protocol_compatibility" end time: Dec 15 18:32 W. Europe Standard Time
+"protocol_compatibility" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 15 18:32 W. Europe Standard Time

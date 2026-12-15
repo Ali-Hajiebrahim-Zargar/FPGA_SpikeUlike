@@ -71,7 +71,8 @@ entity dac8568_playback_32ch_phase2 is
             := (others => '1');
 
         sample_retire_i : in std_logic_vector(31 downto 0)
-            := (others => '0')
+            := (others => '0');
+        ddr_underflow_o : out std_logic_vector(31 downto 0) := (others => '0')
     );
 
 end entity;
@@ -172,7 +173,8 @@ begin
                     sample_admit_i(8*b+7 downto 8*b),
 
                 sample_retire_i =>
-                    sample_retire_i(8*b+7 downto 8*b)
+                    sample_retire_i(8*b+7 downto 8*b),
+            ddr_underflow_o => ddr_underflow_o(8*b+7 downto 8*b)
             );
 
     end generate;

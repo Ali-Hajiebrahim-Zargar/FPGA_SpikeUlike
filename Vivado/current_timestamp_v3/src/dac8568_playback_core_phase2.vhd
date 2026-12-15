@@ -112,7 +112,8 @@ entity dac8568_playback_core_phase2 is
             := (others => '1');
 
         sample_retire_i : in std_logic_vector(7 downto 0)
-            := (others => '0')
+            := (others => '0');
+        ddr_underflow_o : out std_logic_vector(7 downto 0) := (others => '0')
     );
 
 end entity;
@@ -261,8 +262,8 @@ begin
             SAMPLE_ACCEPTED_O => sample_accepted_o,
             SAMPLE_APPLIED_O => sample_applied_o,
             SAMPLE_ADMIT_I => sample_admit_i,
-            SAMPLE_RETIRE_I => sample_retire_i
-
+            SAMPLE_RETIRE_I => sample_retire_i,
+            DDR_UNDERFLOW_O => ddr_underflow_o
         );
 
     frame_builder : entity work.dac8568_frame_builder

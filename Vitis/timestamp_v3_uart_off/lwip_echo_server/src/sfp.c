@@ -1,3 +1,4 @@
+#define PHASE2_NO_LOG(...) ((void)0)
 /*
  * Copyright (C) 2013 - 2019 Xilinx, Inc.
  * All rights reserved.
@@ -95,7 +96,7 @@ int ZC706MuxInit(XIIC_LIB *I2cLibInstancePtr)
 
 	Status = I2cWriteData(I2cLibInstancePtr, &WrBuffer, 1, IIC_MUX_ADDRESS);
 	if (Status != XST_SUCCESS) {
-		xil_printf("SFP_PHY: Writing failed\n\r");
+		PHASE2_NO_LOG("SFP_PHY: Writing failed\n\r");
 		return XST_FAILURE;
  	}
 	return XST_SUCCESS;
@@ -117,20 +118,20 @@ int ProgramSfpPhy(void)
 
 	Status = I2cSetupHardware(&I2cLibInstance);
 	if (Status != XST_SUCCESS) {
-		xil_printf("Fail!!!\n\r");
-		xil_printf("SFP_PHY: Configuring HW failed\n\r");
+		PHASE2_NO_LOG("Fail!!!\n\r");
+		PHASE2_NO_LOG("SFP_PHY: Configuring HW failed\n\r");
 		return XST_FAILURE;
 	}
 	Status = ZC706MuxInit(&I2cLibInstance);
 	if (Status != XST_SUCCESS) {
-		xil_printf("SFP_PHY: Mux Init failed\n\r");
+		PHASE2_NO_LOG("SFP_PHY: Mux Init failed\n\r");
 		return XST_FAILURE;
 	}
 
 	WrBuffer[0] = 0;
 	Status = I2cWriteData(&I2cLibInstance, WrBuffer, 1, IIC_SLAVE_ADDR);
 	if (Status != XST_SUCCESS) {
-		xil_printf("SFP_PHY: Writing failed\n\r");
+		PHASE2_NO_LOG("SFP_PHY: Writing failed\n\r");
 		return XST_FAILURE;
 	}
 

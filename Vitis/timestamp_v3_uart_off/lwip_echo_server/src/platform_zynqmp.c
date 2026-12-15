@@ -1,3 +1,4 @@
+#define PHASE2_NO_LOG(...) ((void)0)
 /*
  * Copyright (C) 2015 - 2022 Xilinx, Inc.
  * Copyright (C) 2022 - 2024 Advanced Micro Devices, Inc.
@@ -176,7 +177,7 @@ void platform_setup_timer(void)
 
 	Status = XTtcPs_CfgInitialize(Timer, Config, Config->BaseAddress);
 	if (Status != XST_SUCCESS) {
-		xil_printf("In %s: Timer Cfg initialization failed...\r\n",
+		PHASE2_NO_LOG("In %s: Timer Cfg initialization failed...\r\n",
 				__func__);
 				return;
 	}

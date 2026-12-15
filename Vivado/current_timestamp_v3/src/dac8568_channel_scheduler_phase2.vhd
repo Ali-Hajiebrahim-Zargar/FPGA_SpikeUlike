@@ -115,7 +115,8 @@ entity dac8568_channel_scheduler_phase2 is
         -- Driven by the progress FINISHED_PULSE output.
         -- Unlike STOP, retirement does not write zero.
         SAMPLE_RETIRE_I : in std_logic_vector(7 downto 0)
-            := (others => '0')
+            := (others => '0');
+        DDR_UNDERFLOW_O : out std_logic_vector(7 downto 0) := (others => '0')
     );
 end entity dac8568_channel_scheduler_phase2;
 
@@ -352,6 +353,7 @@ begin
             mem_rd_en_r <= '0';
             spi_start_r <= '0';
             overrun_r   <= '0';
+            DDR_UNDERFLOW_O <= (others => '0');
 
             if RESETN_I = '0' then
                 quiesce_seen_r <= (others => '0');
@@ -564,6 +566,11 @@ begin
                     for index_value in 0 to 7 loop
                         if v_active_mask(index_value) = '1' then
                             if v_sample_timer(index_value) = 0 then
+                                if DDR_MODE_I(index_value) = '1' and
+                                   DDR_SAMPLE_VALID_I(index_value) = '0' and
+                                   SAMPLE_ADMIT_I(index_value) = '1' then
+                                    DDR_UNDERFLOW_O(index_value) <= '1';
+                                end if;
                                 if v_due_pending(index_value) = '1' then
                                     overrun_r <= '1';
                                 else

@@ -6,6 +6,7 @@
 #include <QtCore/QDateTime>
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QFile>
+#include <QtCore/QRegularExpression>
 #include <QtCore/QPointer>
 #include <QtCore/QTextStream>
 #include <QtCore/QThread>
@@ -226,7 +227,15 @@ class NetworkWorker : public QObject {
         if(frame.kind==Kind::Telemetry){
             s_.lastTmVersion.store(frame.version,std::memory_order_relaxed);
             if(src>=5&&src<=8){s_.adc[std::size_t(src-5)].ingest(frame,s_.tickSeconds.load());}
-            else if(src==9){s_.hpu.ingest(frame,s_.tickSeconds.load());}
+            else if(src==9){
+                s_.hpu.ingest(frame,s_.tickSeconds.load());
+                if(frame.payload.size()==8 && frame.payload[0]==0x83 && frame.payload[1]<12 && frame.payload[2]==0){
+                    auto i=std::size_t(frame.payload[1]);s_.adcStatus[i].store(be32(frame.payload.data()+4));
+                    s_.adcStatusValid[i].store(true);
+                }
+            } else if(src>=1 && src<=4 && frame.version==V4 && frame.payload.size()==20){
+                s_.dacReplies.push(frame);
+            }
         }
         if(src>=5&&src<=8 && frame.kind==Kind::Telemetry) {
             if(!logTelemetry_.load() && !logRaw_.load())return;
@@ -346,6 +355,8 @@ class AdcPage : public QWidget {
     std::array<QCheckBox*,6> pairs_{};
     QComboBox* channel_{};
     QLabel* status_{};
+    QLabel* adcHardwareStatus_{};
+    QDoubleSpinBox* adcRate_{};
     QPlainTextEdit* log_{};
     struct PlotWindow {QPointer<QDialog> dialog;std::vector<TraceWidget*>plots;std::uint64_t baseline=0;bool recent=false;int channel=0;QPointer<QComboBox>view;};
     QPointer<QDialog>gridWindow_;
@@ -426,6 +437,21 @@ class MercuryGui : public QMainWindow {
     void refreshDac();
     void sendDacLoad();
     void sendDacControl(int cmd);
+    void importDdr();
+    void uploadDdr();
+    void pollDdr();
+    void sendDdrControl(Byte op);
+    void queueDdrPayload(const Bytes& p);
+    std::vector<std::uint16_t> ddrSamples_;
+    QDoubleSpinBox* ddrRate_{};
+    QCheckBox* ddrLoop_{};
+    QLabel* ddrStatus_{};
+    Byte ddrToken_=0, ddrSource_=1, ddrChannel_=0;
+    bool ddrUploading_=false;
+    std::uint32_t ddrOffset_=0;
+    Bytes ddrPending_;
+    QElapsedTimer ddrWait_;
+    int ddrRetries_=0;
     void sendHpuRead(Byte addr);
     void sendHpuWrite(Byte addr,std::uint32_t data,Byte strobe);
     void refreshHpu();
@@ -471,6 +497,15 @@ AdcPage::AdcPage(MercuryGui*owner,Shared&shared,int source,QWidget*parent)
         connect(box,&QCheckBox::toggled,this,[this](){setCombo();});
     }
     main->addWidget(options);
+    auto*rateRow=new QHBoxLayout;
+    adcRate_=dbl(100000.0,0.024,100000000.0/146.0,3);
+    rateRow->addWidget(lbl("ADC conversion pairs/s (per chip)"));rateRow->addWidget(adcRate_);
+    rateRow->addWidget(btn("Read ADC hardware status",this,[this](){
+        try{for(int f=0;f<3;++f)owner_->sendCommand(HPU,Bytes{0x03,Byte((source_-5)*3+f)});}
+        catch(const std::exception&e){errorBox(this,errorString(e));}
+    }));
+    rateRow->addStretch();main->addLayout(rateRow);
+    adcHardwareStatus_=lbl("Hardware status: request readback");main->addWidget(adcHardwareStatus_);
     auto*bar=new QHBoxLayout;
     bar->addWidget(btn("Send ADC command",this,[this](){sendCommand();}));
     bar->addWidget(btn("Activate all",this,[this](){for(auto*b:pairs_)b->setChecked(true);}));
@@ -501,7 +536,8 @@ void AdcPage::sendCommand(){
     try{
         Byte wire=0;
         for(int i=0;i<6;++i)if(pairs_[std::size_t(i)]->isChecked())wire|=Byte(0x80u>>i);
-        owner_->sendCommand(Byte(source_),Bytes{wire});
+        auto period=std::uint32_t(std::clamp(std::llround(100000000.0/adcRate_->value()),146LL,4294967295LL));
+        owner_->sendCommand(Byte(source_),adcRatePayload(mask(),period));
         log(QString("[%1] ADC pair mask=%2 | wire DATA=%3").arg(stamp(),sh(mask()),sh(wire)));}
     catch(const std::exception&e){errorBox(this,errorString(e));}
 }
@@ -585,6 +621,15 @@ std::vector<std::uint16_t> AdcPage::reference(int ch,const std::vector<Sample>&r
 }
 void AdcPage::refresh(double fullScale){
     const auto stats=shared_.adc[std::size_t(source_-5)].stats();
+    const auto i=std::size_t((source_-5)*3);
+    if(shared_.adcStatusValid[i].load()&&shared_.adcStatusValid[i+1].load()&&shared_.adcStatusValid[i+2].load()){
+        auto st=shared_.adcStatus[i].load(), period=shared_.adcStatus[i+1].load();
+        auto pairs=bitCount((st>>26)&0x3f);
+        double rate=period?100000000.0/period:0;
+        adcHardwareStatus_->setText(QString("Mask=%1 | period=%2 cycles | conversions/s=%3 | per enabled channel/s=%4 | FIFO=%5 | drops=%6 | config error=%7")
+            .arg(sh(st>>24)).arg(period).arg(rate,0,'f',2).arg(pairs?rate/pairs:0,0,'f',2)
+            .arg(st&0xffffu).arg(shared_.adcStatus[i+2].load()).arg((st>>16)&1u));
+    }
     if(stats.frames!=lastCount_){
         lastCount_=stats.frames;
         QString latest;
@@ -596,7 +641,7 @@ void AdcPage::refresh(double fullScale){
             .arg(source_-4).arg(stats.version).arg(qulonglong(stats.frames)).arg(stats.lastTimeSeconds,0,'f',6)
             .arg(qulonglong(stats.seqGaps)).arg(qulonglong(stats.duplicates)).arg(latest));
         if(lastVersion_!=stats.version){lastVersion_=stats.version;
-            if(stats.frames)log(QString("[%1] TM V%2 received; 32-bit FPGA time for V3 / 16-bit for V1.").arg(stamp()).arg(stats.version));
+            if(stats.frames)log(QString("[%1] TM V%2 received; 64-bit / 10 ns for V4; legacy V3/V1 supported.").arg(stamp()).arg(stats.version));
         }
     }
     if(stats.frames==lastDrawFrames_ && fullScale==lastFullScale_)return;
@@ -635,12 +680,14 @@ void AdcPage::refresh(double fullScale){
 }
 
 MercuryGui::MercuryGui():worker_(new NetworkWorker(state_)){
-    setWindowTitle("Mercury XU5 PE1 TC/TM - Native C++17 / Qt 6 - Timestamp V3");
+    setWindowTitle("Mercury XU5 PE1 TC/TM - Native C++17 / Qt 6 - Timestamp V4");
     resize(1450,930);
     worker_->moveToThread(&networkThread_);
     connect(&networkThread_,&QThread::finished,worker_,&QObject::deleteLater);
     networkThread_.start();clock_.start();
     buildInterface();
+    auto*ddrTimer=new QTimer(this);ddrTimer->setInterval(5);
+    connect(ddrTimer,&QTimer::timeout,this,[this](){pollDdr();});ddrTimer->start();
     auto*refresh=new QTimer(this);refresh->setInterval(50);
     connect(refresh,&QTimer::timeout,this,[this](){refreshPlots();});refresh->start();
     auto*logs=new QTimer(this);logs->setInterval(150);
@@ -756,6 +803,20 @@ QWidget* MercuryGui::buildDac(){
     connect(dacAuto_,&QCheckBox::toggled,this,[this](bool on){if(on)dacArm_->setChecked(false);});
     connect(dacArm_,&QCheckBox::toggled,this,[this](bool on){if(on)dacAuto_->setChecked(false);});
     layout->addWidget(settings);
+    auto*ddrBox=new QGroupBox("Arbitrary waveform in PS DDR4 (CSV of 16-bit DAC codes)");
+    auto*ddrLayout=new QVBoxLayout(ddrBox);auto*ddrControls=new QHBoxLayout;
+    ddrControls->addWidget(btn("Import CSV",ddrBox,[this](){importDdr();}));
+    ddrControls->addWidget(lbl("Samples/s"));
+    ddrRate_=dbl(10000.0,0.024,625000.0,3);ddrControls->addWidget(ddrRate_);
+    ddrLoop_=new QCheckBox("Repeat continuously");ddrControls->addWidget(ddrLoop_);
+    ddrControls->addWidget(btn("Upload / arm",ddrBox,[this](){uploadDdr();}));
+    ddrControls->addWidget(btn("Start DDR",ddrBox,[this](){sendDdrControl(0x21);}));
+    ddrControls->addWidget(btn("Stop / release DDR",ddrBox,[this](){sendDdrControl(0x23);}));
+    ddrControls->addWidget(btn("Read status",ddrBox,[this](){sendDdrControl(0x22);}));
+    ddrControls->addStretch();ddrLayout->addLayout(ddrControls);
+    ddrStatus_=lbl("Import integer samples 0..65535. Stop/release old DDR reservation before replacing.");
+    ddrStatus_->setWordWrap(true);ddrLayout->addWidget(ddrStatus_);
+    layout->addWidget(ddrBox);
     auto*actions=new QHBoxLayout;
     actions->addWidget(btn("Generate / refresh",tab,[this](){refreshDac();}));
     actions->addWidget(btn("Send waveform to FPGA",tab,[this](){sendDacLoad();}));
@@ -933,6 +994,7 @@ void MercuryGui::refreshDac(){
     }
 }
 void MercuryGui::sendDacLoad(){
+    if(ddrUploading_){errorBox(this,"DDR upload in progress");return;}
     try{
         auto period=dacPeriod(dacClock_->value(),dacFreq_->value(),dacSamples_->value());
         auto samples=dacWaveform(static_cast<Wave>(dacWave_->currentIndex()),dacSamples_->value(),
@@ -944,7 +1006,105 @@ void MercuryGui::sendDacLoad(){
             .arg(dacWave_->currentText()).arg(qulonglong(samples.size())));
     }catch(const std::exception&e){errorBox(this,errorString(e));}
 }
+
+void MercuryGui::importDdr(){
+    if(ddrUploading_){errorBox(this,"Upload in progress");return;}
+    auto path=QFileDialog::getOpenFileName(this,"Import DAC codes",QString(),"Waveform (*.csv *.txt);;All files (*)");
+    if(path.isEmpty())return;
+    QFile file(path);
+    if(!file.open(QIODevice::ReadOnly|QIODevice::Text)){errorBox(this,"Cannot open waveform");return;}
+    QTextStream in(&file);
+    std::vector<std::uint16_t> values;
+    QRegularExpression separators("[,;\\s]+");
+    while(!in.atEnd()){
+        auto line=in.readLine().trimmed();
+        if(line.isEmpty()||line.startsWith('#'))continue;
+        for(const auto& token:line.split(separators,Qt::SkipEmptyParts)){
+            bool ok=false;auto v=token.toUInt(&ok,10);
+            if(!ok||v>65535||values.size()>=268435456u){
+                errorBox(this,"Expected decimal DAC codes 0..65535, without header.");return;
+            }
+            values.push_back(std::uint16_t(v));
+        }
+    }
+    if(values.empty()){errorBox(this,"Waveform is empty");return;}
+    ddrSamples_=std::move(values);
+    ddrStatus_->setText(QString("Imported %1 samples (%2 bytes), selected DAC/channel at upload time.")
+        .arg(qulonglong(ddrSamples_.size())).arg(qulonglong(ddrSamples_.size()*2)));
+}
+void MercuryGui::queueDdrPayload(const Bytes& p){
+    ddrPending_=p;ddrRetries_=0;ddrWait_.start();sendCommand(ddrSource_,p);
+}
+void MercuryGui::uploadDdr(){
+    if(!isUdp()){errorBox(this,"DDR upload requires UDP");return;}
+    if(ddrUploading_){errorBox(this,"Upload already in progress");return;}
+    try{
+        ddrSource_=Byte(dacChip_->currentIndex()+1);ddrChannel_=Byte(dacChan_->currentIndex());
+        ++ddrToken_;ddrOffset_=0;
+        auto period=std::uint32_t(std::clamp(std::llround(100000000.0/ddrRate_->value()),160LL,4294967295LL));
+        auto p=uploadBegin(ddrChannel_,ddrToken_,ddrLoop_->isChecked(),period,ddrSamples_);
+        ddrUploading_=true;
+        queueDdrPayload(p);
+        ddrStatus_->setText("Requesting PS DDR4 reservation...");
+    }catch(const std::exception&e){ddrUploading_=false;errorBox(this,errorString(e));}
+}
+void MercuryGui::sendDdrControl(Byte op){
+    if(!isUdp()||ddrUploading_){errorBox(this,"UDP required; finish current upload first");return;}
+    try{
+        Byte ch=Byte(dacChan_->currentIndex());
+        Byte arg=op==0x22?ch:Byte(1u<<ch);
+        sendCommand(Byte(dacChip_->currentIndex()+1),Bytes{op,arg,++ddrToken_});
+        ddrStatus_->setText("Command sent; waiting for hardware reply.");
+    }catch(const std::exception&e){errorBox(this,errorString(e));}
+}
+void MercuryGui::pollDdr(){
+    for(const auto& f:state_.dacReplies.drain()){
+        const auto& p=f.payload;
+        if(p.size()!=20)continue;
+        const auto op=p[0],token=p[1],status=p[2],arg=p[3];
+        const auto total=be32(p.data()+8),done=be32(p.data()+12),remaining=be32(p.data()+16);
+        if(ddrUploading_ && f.source==ddrSource_ && token==ddrToken_ && arg==ddrChannel_ &&
+           !ddrPending_.empty() && op==Byte(ddrPending_[0]|0x80)){
+            if(status!=0){
+                ddrUploading_=false;
+                ddrStatus_->setText(QString("Upload failed, status=%1. Stop/release or reset if ownership is uncertain.").arg(status));
+                continue;
+            }
+            try{
+                if(total!=ddrSamples_.size())throw std::runtime_error("Upload acknowledgement length mismatch");
+                if(op==0xB0 || op==0xB1){
+                    auto expected=op==0xB0?0u:std::uint32_t(ddrOffset_+(ddrPending_.size()-7)/2);
+                    if(done!=expected)continue; // delayed duplicate or unmatched ACK
+                    ddrOffset_=done;
+                    ddrStatus_->setText(QString("Uploaded %1 / %2 samples").arg(done).arg(total));
+                    if(done==total)queueDdrPayload(Bytes{0x32,ddrChannel_,ddrToken_});
+                    else queueDdrPayload(uploadChunk(ddrChannel_,ddrToken_,done,ddrSamples_));
+                }else if(op==0xB2){
+                    ddrUploading_=false;ddrPending_.clear();
+                    ddrStatus_->setText(QString("Hardware accepted descriptor: %1 samples armed. Start DDR to play.").arg(total));
+                }
+            }catch(const std::exception&e){ddrUploading_=false;ddrStatus_->setText(errorString(e));}
+        }else if(!ddrUploading_ && op==0xA2 && f.source==Byte(dacChip_->currentIndex()+1) && arg==Byte(dacChan_->currentIndex())){
+            ddrStatus_->setText(QString("DAC%1 CH%2: status=%3 flags=%4 applied=%5/%6 remaining=%7 fault flags (bit0 overrun, bit1 underflow)=%8 last LDAC tick=%9")
+                .arg(f.source).arg(arg+1).arg(status).arg(sh(p[4])).arg(done).arg(total).arg(remaining).arg(p[5])
+                .arg((p[4]&0x80)?QString::number(qulonglong(f.timestamp)):QString("not available")));
+        }else if(!ddrUploading_ && (op==0xA1||op==0xA3||op==0xB3)){
+            ddrStatus_->setText(QString("DAC%1 reply %2 status=%3 mask/channel=%4")
+                .arg(f.source).arg(sh(op)).arg(status).arg(sh(arg)));
+        }
+    }
+    if(ddrUploading_ && (!isUdp() || ddrWait_.elapsed()>600)){
+        if(!isUdp()||++ddrRetries_>30){
+            ddrUploading_=false;ddrStatus_->setText("Upload acknowledgement timeout. Reservation not reused. Stop/release channel before retry.");
+        }else{
+            try{sendCommand(ddrSource_,ddrPending_);ddrWait_.start();}
+            catch(const std::exception&e){ddrUploading_=false;ddrStatus_->setText(errorString(e));}
+        }
+    }
+}
+
 void MercuryGui::sendDacControl(int cmd){
+    if(ddrUploading_){errorBox(this,"DDR upload in progress");return;}
     try{
         Bytes payload;
         if(cmd>=8&&cmd<=15)payload={Byte(cmd)};
@@ -1061,7 +1221,7 @@ void MercuryGui::refreshCounters(){
         .arg(qulonglong(state_.tx.load())).arg(qulonglong(rx)).arg(rate,0,'f',0).arg(qulonglong(state_.parseErrors.load()))
         .arg(qulonglong(state_.filtered.load())).arg(qulonglong(gaps)).arg(qulonglong(duplicates))
         .arg(qulonglong(state_.logs.dropped())).arg(qulonglong(state_.socketErrors.load())).arg(sh(seq_)));
-    tmStatus_->setText(QString("Telemetry V%1 | V3 raw FPGA 32-bit timestamp tick=%2 us (1 us resolution by default). "
+    tmStatus_->setText(QString("Telemetry V%1 | V4 fixed 64-bit 10 ns ticks; V3 legacy tick=%2 us. "
                               "Acquisition does not depend on the UI paint rate.")
         .arg(state_.lastTmVersion.load()).arg(tick_->value()));
     refreshHpu();

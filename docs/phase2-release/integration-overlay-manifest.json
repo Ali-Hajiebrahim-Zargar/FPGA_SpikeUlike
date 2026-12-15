@@ -1,0 +1,125 @@
+{
+  "base": "0780fb5f9db04d50fb895518ee6aa72c38385415",
+  "files": [
+    {
+      "path": "GUI/cpp_qt6_realtime_v1/src/capture.hpp",
+      "sha256": "72e5960bfb915876e1f5793ee471c4ed86c01d2b463e060da94ffbd8a7d18733",
+      "base_normalized_sha256": "873fb8a42480069b352cad6039e89e3d48e50c75b73be84ee7670f6f941e6eb1"
+    },
+    {
+      "path": "GUI/cpp_qt6_realtime_v1/src/main.cpp",
+      "sha256": "7bc7e9507f519055e880f34adaef7266f49aa3300a31a587ca61fa4faf7e027e",
+      "base_normalized_sha256": "b0906f80073f7f452c8992d1fb429f4df2874454f4aeff95c23104e39eee614d"
+    },
+    {
+      "path": "GUI/cpp_qt6_realtime_v1/src/protocol.hpp",
+      "sha256": "a01b402ecfd485f3b504c3cbd22bf77354e34cc8beb031880b297ba29d9b9368",
+      "base_normalized_sha256": "1111144fe2ae8c2e92752c24a4838539c5e014b0fcbd2423cdd876ca186ca10c"
+    },
+    {
+      "path": "GUI/cpp_qt6_realtime_v1/tests/test_protocol.cpp",
+      "sha256": "c9e06884c3017547d722861a3b09abacb3aaabd957ad4ed34a0c080dfcd451b4",
+      "base_normalized_sha256": "c69d334881978a466ed952bfd080ba77e2a7908cfc560b94c75e1d13825d57f2"
+    },
+    {
+      "path": "Vitis/phase2_waveform/test_upload_helpers.c",
+      "sha256": "0dc504b8cb3ae48cacec8bdccc452f232ff92acc701c89a3c5734511292d4ed7",
+      "base_normalized_sha256": null
+    },
+    {
+      "path": "Vitis/timestamp_v3_uart_off/lwip_echo_server/src/echo.c",
+      "sha256": "9135b8c126a3c61b74dceb456b0a9bd906aad3494b1edda17304413cce4fa7f8",
+      "base_normalized_sha256": "53abff64481966eae67b7dc20b47b8711371e776fddce4835efde201fc2c0407"
+    },
+    {
+      "path": "Vitis/timestamp_v3_uart_off/lwip_echo_server/src/lscript.ld",
+      "sha256": "40f30354fd6337c5c1a31b2eed218bfceef6edb8bc2ad66dab4161b261a18115",
+      "base_normalized_sha256": "cbdc9738e4edb364d5364a7d8a25371ae18a518d4db28bc13de9e6cc75bd27b4"
+    },
+    {
+      "path": "Vitis/timestamp_v3_uart_off/lwip_echo_server/src/phase2_waveform_upload.h",
+      "sha256": "b61424432544d848e209641c4bce53383e9a43659fe4533b15e7609fac52ca28",
+      "base_normalized_sha256": null
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/block_designs/Mercury_XU5.tcl",
+      "sha256": "015f9494665315c9f8333f5db49a7373f1d2ac2caf3994dfe27f39f70a11a87c",
+      "base_normalized_sha256": "e78c81982adaf3c8959b1593bcd1b77da4d0446f6336b582a34f1cfa56aa888e"
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/rebuild_bd_from_repo.tcl",
+      "sha256": "3c2f4816477b175f6522a45945da9f8316730f2fa0afd89fb2d976c5a0d856b9",
+      "base_normalized_sha256": "04f81bd8d3e96680fa0c05a36f15da006feebf492e59505148b1fa62c4daec2a"
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/sim/tb_phase2_dac_board.vhd",
+      "sha256": "f78788dd062368a5b0efd114e8fe82426721e6f4c1fee0c2b6a54f11c69d6c45",
+      "base_normalized_sha256": null
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/src/axis_cmd_packet_router.vhd",
+      "sha256": "7793db66934e1798b79c82aa180945ba4847990e396f1ae444e3aa6cb223f362",
+      "base_normalized_sha256": "728e2348cb599aa3c13c6af1cf8566707f370d004535bdf7840ce8c516f35d2d"
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/src/dac8568_channel_scheduler_phase2.vhd",
+      "sha256": "4f03be71e91a23ea5d1e63b7b2b7cbb51f3bd20b215f65ac3155b1b68ae3cb87",
+      "base_normalized_sha256": "57628c28963c4ea20e3ea51939746bfdacf97e38bf51d84cb1eff61f689304fc"
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/src/dac8568_playback_32ch_phase2.vhd",
+      "sha256": "10524b0851b66fe872f04df5825155a100cc8e8342de9f9cac66ffcfaa040431",
+      "base_normalized_sha256": "aa77eef29b1b0375bd12ae931565eb7c67e151b88d6d4bdc67cce0a1cb8c6bcd"
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/src/dac8568_playback_core_phase2.vhd",
+      "sha256": "3532c541a95d57478b45e96f382cfac8cdad7d1129122090b9cf5399dfa9c4dc",
+      "base_normalized_sha256": "e647715e43a099d149c1b61140c95c3e9a35a0bd4ffda24ba601bccd64fa95b6"
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/src/dac8568_playback_managed_32ch_phase2.vhd",
+      "sha256": "d75f038c622a1bcf7800e855127cc0ae7ae4f1af8c582cac4640aa4dd54b6107",
+      "base_normalized_sha256": "4c24f7232ac7fa027d8bce602e18b1e17d03298d5888b5a59700127360c05d12"
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/src/phase2_dac_board.vhd",
+      "sha256": "be5d77f402fbf7f7780d434c1c26fddafa7e738fd4ec6347a91d4da1af779e3a",
+      "base_normalized_sha256": null
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/src/waveform_dac_subsystem_phase2.vhd",
+      "sha256": "cfe49d7834f41962d350200bd56f4393ad2cf24a3df4038d45210780dbafa210",
+      "base_normalized_sha256": "1b6e7bf95858c8ba8f95f3360a9f96788a2327ba693b11ef771692e766ea4339"
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/src/waveform_ddr_lifecycle_subsystem.vhd",
+      "sha256": "f03f819e1497afcd00379b57f4534ea58eafdce662e1eac16db1dea38be46dcf",
+      "base_normalized_sha256": "a0ff8d9b6a9e898d8e1b13bc5c01e073c61017d9fa55b2e183d157a6bab4b0f1"
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/src/waveform_ddr_subsystem.vhd",
+      "sha256": "ce599412efe13b74b83c65137530b79501ca8092066e1fd8cda891b63bfd5e98",
+      "base_normalized_sha256": "eb89105ab8b2ea9c47fcea7c435aab42f38bd1ffff4d1ee5c51781c706c28f11"
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/src/waveform_descriptor_manager.vhd",
+      "sha256": "400dfc76203c3f2afe08ce38841b2f2962404819ec258713d87e2bcce9f89f1b",
+      "base_normalized_sha256": "c0b54cdb44d4dab2f7b64ea65ac776e81c2e3b4e4e64599df52a53beac1bcc78"
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/src/waveform_playback_progress.vhd",
+      "sha256": "e859f6bbdf1816323ee714921da6b902a55b5bf5726beea84506a3f4dc51b872",
+      "base_normalized_sha256": "4e604aa8bc399abec9898b14cfcee11042fe4c0fb2fcb066835d657dca127281"
+    },
+    {
+      "path": "Vivado/current_timestamp_v3/src/waveform_playback_progress_32ch.vhd",
+      "sha256": "d677013e2ec05307d5a8c54c9c489f79a58370817efa32d74bd87abb7e14e226",
+      "base_normalized_sha256": "9c5011edb4575aec64b88596f3f2a12a4d6908aee04cc7490a7fc11c6a64b7ce"
+    },
+    {
+      "path": "docs/phase2-candidate-protocol.md",
+      "sha256": "a318c68c2aef92303f71d556ce8d77c746b70c3819fabca70f6b03c0889d3b85",
+      "base_normalized_sha256": null
+    }
+  ]
+}

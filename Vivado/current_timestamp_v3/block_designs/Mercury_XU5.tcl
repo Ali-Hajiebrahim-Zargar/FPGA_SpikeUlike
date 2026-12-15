@@ -187,7 +187,7 @@ axis_dac8568_waveform_driver\
 axis_dac8568_waveform_driver\
 axis_dac8568_waveform_driver\
 AXIS_HPU_CONTROL_BRIDGE\
-    waveform_ddr_subsystem\
+    phase2_dac_board\
 AXIS_HPU_TELEMETRY_ADAPTER\
 "
 
@@ -632,12 +632,6 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
      return 1
    }
   
-  # Create instance: cmd_tready_const, and set properties
-  set cmd_tready_const [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 cmd_tready_const ]
-  set_property -dict [list \
-    CONFIG.CONST_VAL {1} \
-    CONFIG.CONST_WIDTH {1} \
-  ] $cmd_tready_const
   # Independent constant-high outputs for external SpikeUlike enables.
   set spike_en_const [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 spike_en_const ]
   set_property -dict [list CONFIG.CONST_VAL {1} CONFIG.CONST_WIDTH {1}] $spike_en_const
@@ -686,24 +680,9 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   ] $axis_telemetry_data_manager_0
 
 
-  # Create instance: dm_const_zero_64
-  set dm_const_zero_64 [create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 dm_const_zero_64]
-  set_property -dict [list CONFIG.CONST_VAL {0} CONFIG.CONST_WIDTH {64}] $dm_const_zero_64
-
-  # Create instance: dm_const_zero_1, and set properties
-  set dm_const_zero_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 dm_const_zero_1 ]
-  set_property -dict [list \
-    CONFIG.CONST_VAL {0} \
-    CONFIG.CONST_WIDTH {1} \
-  ] $dm_const_zero_1
 
 
-  # Create instance: dm_const_zero_8, and set properties
-  set dm_const_zero_8 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlconstant:1.1 dm_const_zero_8 ]
-  set_property -dict [list \
-    CONFIG.CONST_VAL {0} \
-    CONFIG.CONST_WIDTH {8} \
-  ] $dm_const_zero_8
+
 
 
   # Create instance: ad7266_adc1_driver, and set properties
@@ -772,50 +751,6 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   ] $tm_tkeep_const_1
 
 
-  # Create instance: dac8568_driver_1, and set properties
-  set block_name axis_dac8568_waveform_driver
-  set block_cell_name dac8568_driver_1
-  if { [catch {set dac8568_driver_1 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   } elseif { $dac8568_driver_1 eq "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   }
-  
-  # Create instance: dac8568_driver_2, and set properties
-  set block_name axis_dac8568_waveform_driver
-  set block_cell_name dac8568_driver_2
-  if { [catch {set dac8568_driver_2 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   } elseif { $dac8568_driver_2 eq "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   }
-  
-  # Create instance: dac8568_driver_3, and set properties
-  set block_name axis_dac8568_waveform_driver
-  set block_cell_name dac8568_driver_3
-  if { [catch {set dac8568_driver_3 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   } elseif { $dac8568_driver_3 eq "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   }
-  
-  # Create instance: dac8568_driver_4, and set properties
-  set block_name axis_dac8568_waveform_driver
-  set block_cell_name dac8568_driver_4
-  if { [catch {set dac8568_driver_4 [create_bd_cell -type module -reference $block_name $block_cell_name] } errmsg] } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2095 -severity "ERROR" "Unable to add referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   } elseif { $dac8568_driver_4 eq "" } {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2096 -severity "ERROR" "Unable to referenced block <$block_name>. Please add the files for ${block_name}'s definition into the project."}
-     return 1
-   }
-  
   # Create instance: hpu_control_bridge_0, and set properties
   set block_name AXIS_HPU_CONTROL_BRIDGE
   set block_cell_name hpu_control_bridge_0
@@ -881,36 +816,11 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   ] $hpu_axis_zero_32
 
 
-  # Phase 2: PS DDR waveform reader.
-  # Playback remains disabled until its control path is integrated.
-  if {![can_resolve_reference waveform_ddr_subsystem]} {
-    error "Cannot resolve waveform_ddr_subsystem"
+  # Phase 2: active DDR/BRAM DAC board subsystem.
+  if {![can_resolve_reference phase2_dac_board]} {
+    error "Cannot resolve phase2_dac_board"
   }
-
-  set waveform_ddr_subsystem_0 [create_bd_cell \
-    -type module \
-    -reference waveform_ddr_subsystem \
-    waveform_ddr_subsystem_0]
-
-  set wf_reset_inv [create_bd_cell \
-    -type ip \
-    -vlnv xilinx.com:ip:util_vector_logic:2.0 \
-    wf_reset_inv]
-
-  set_property -dict [list \
-    CONFIG.C_OPERATION {not} \
-    CONFIG.C_SIZE {1}] $wf_reset_inv
-
-  foreach width {1 4 5 12 32} {
-    set wf_zero [create_bd_cell \
-      -type ip \
-      -vlnv xilinx.com:ip:xlconstant:1.1 \
-      wf_zero_${width}]
-
-    set_property -dict [list \
-      CONFIG.CONST_WIDTH $width \
-      CONFIG.CONST_VAL 0] $wf_zero
-  }
+  set phase2_dac_board_0 [create_bd_cell -type module -reference phase2_dac_board phase2_dac_board_0]
 
   # Create interface connections
   connect_bd_intf_net -intf_net C0_SYS_CLK_1 [get_bd_intf_ports C0_SYS_CLK] [get_bd_intf_pins ddr4/C0_SYS_CLK]
@@ -919,10 +829,6 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   connect_bd_intf_net -intf_net axi_dma_cmd_M_AXI_MM2S [get_bd_intf_pins axi_dma_cmd/M_AXI_MM2S] [get_bd_intf_pins cmd_smartconnect_data/S00_AXI]
   connect_bd_intf_net -intf_net axi_dma_tm_M_AXI_S2MM [get_bd_intf_pins axi_dma_tm/M_AXI_S2MM] [get_bd_intf_pins cmd_smartconnect_data/S01_AXI]
   connect_bd_intf_net -intf_net axi_interconnect_0_M00_AXI [get_bd_intf_pins axi_interconnect_0/M00_AXI] [get_bd_intf_pins ddr4/C0_DDR4_S_AXI]
-  connect_bd_intf_net -intf_net axis_cmd_packet_router_0_M_DAC1 [get_bd_intf_pins axis_cmd_packet_router_0/M_DAC1] [get_bd_intf_pins dac8568_driver_1/S_AXIS]
-  connect_bd_intf_net -intf_net axis_cmd_packet_router_0_M_DAC2 [get_bd_intf_pins axis_cmd_packet_router_0/M_DAC2] [get_bd_intf_pins dac8568_driver_2/S_AXIS]
-  connect_bd_intf_net -intf_net axis_cmd_packet_router_0_M_DAC3 [get_bd_intf_pins axis_cmd_packet_router_0/M_DAC3] [get_bd_intf_pins dac8568_driver_3/S_AXIS]
-  connect_bd_intf_net -intf_net axis_cmd_packet_router_0_M_DAC4 [get_bd_intf_pins axis_cmd_packet_router_0/M_DAC4] [get_bd_intf_pins dac8568_driver_4/S_AXIS]
   connect_bd_intf_net -intf_net axis_cmd_packet_router_0_M_HPU [get_bd_intf_pins axis_cmd_packet_router_0/M_HPU] [get_bd_intf_pins hpu_control_bridge_0/S_AXIS]
   connect_bd_intf_net -intf_net axis_dwidth_cmd_M_AXIS [get_bd_intf_pins axis_dwidth_cmd/M_AXIS] [get_bd_intf_pins axis_fifo_cmd/S_AXIS]
   connect_bd_intf_net -intf_net axis_fifo_cmd_M_AXIS [get_bd_intf_pins axis_fifo_cmd/M_AXIS] [get_bd_intf_pins axis_cmd_packet_router_0/S_AXIS]
@@ -1080,10 +986,6 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   connect_bd_net [get_bd_ports DBG_DIG_BUF] [get_bd_pins hpu_control_bridge_0/DBG_DIG_BUF_I]
   connect_bd_net [get_bd_pins axis_spike_programmer_0/PROGRAM_STATUS_O] [get_bd_pins hpu_control_bridge_0/PROGRAM_STATUS_I]
   connect_bd_net [get_bd_pins axis_spike_programmer_0/PROGRAM_COUNT_O] [get_bd_pins hpu_control_bridge_0/PROGRAM_COUNT_I]
-  connect_bd_net [get_bd_pins dac8568_driver_1/ACTIVE_MASK_O] [get_bd_pins hpu_control_bridge_0/DAC1_ACTIVE_I]
-  connect_bd_net [get_bd_pins dac8568_driver_2/ACTIVE_MASK_O] [get_bd_pins hpu_control_bridge_0/DAC2_ACTIVE_I]
-  connect_bd_net [get_bd_pins dac8568_driver_3/ACTIVE_MASK_O] [get_bd_pins hpu_control_bridge_0/DAC3_ACTIVE_I]
-  connect_bd_net [get_bd_pins dac8568_driver_4/ACTIVE_MASK_O] [get_bd_pins hpu_control_bridge_0/DAC4_ACTIVE_I]
   connect_bd_net -net axis_spike_programmer_0_CHIP_LATCH_O  [get_bd_pins axis_spike_programmer_0/CHIP_LATCH_O] \
   [get_bd_ports SPIKE_CHIP_LATCH]
   connect_bd_net -net axis_spike_programmer_0_SUCCESS_LED_O  [get_bd_pins axis_spike_programmer_0/SUCCESS_LED_O] \
@@ -1114,51 +1016,6 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_ports ETH_CLK10]
   connect_bd_net -net clk_wiz_gmii2rgmii_locked  [get_bd_pins clk_wiz_gmii2rgmii/locked] \
   [get_bd_ports ETH_resetn]
-  connect_bd_net -net cmd_tready_const_dout  [get_bd_pins cmd_tready_const/dout] \
-  [get_bd_pins axis_cmd_packet_router_0/M_DAC1_TREADY] \
-  [get_bd_pins axis_cmd_packet_router_0/M_DAC2_TREADY] \
-  [get_bd_pins axis_cmd_packet_router_0/M_DAC3_TREADY] \
-  [get_bd_pins axis_cmd_packet_router_0/M_DAC4_TREADY]
-  connect_bd_net -net dac8568_driver_1_DAC_CLR_N_O  [get_bd_pins dac8568_driver_1/DAC_CLR_N_O] \
-  [get_bd_ports DAC1_CLR_N]
-  connect_bd_net -net dac8568_driver_1_DAC_DIN_O  [get_bd_pins dac8568_driver_1/DAC_DIN_O] \
-  [get_bd_ports DAC1_DIN]
-  connect_bd_net -net dac8568_driver_1_DAC_LDAC_N_O  [get_bd_pins dac8568_driver_1/DAC_LDAC_N_O] \
-  [get_bd_ports DAC1_LDAC_N]
-  connect_bd_net -net dac8568_driver_1_DAC_SCLK_O  [get_bd_pins dac8568_driver_1/DAC_SCLK_O] \
-  [get_bd_ports DAC1_SCLK]
-  connect_bd_net -net dac8568_driver_1_DAC_SYNC_N_O  [get_bd_pins dac8568_driver_1/DAC_SYNC_N_O] \
-  [get_bd_ports DAC1_SYNC_N]
-  connect_bd_net -net dac8568_driver_2_DAC_CLR_N_O  [get_bd_pins dac8568_driver_2/DAC_CLR_N_O] \
-  [get_bd_ports DAC2_CLR_N]
-  connect_bd_net -net dac8568_driver_2_DAC_DIN_O  [get_bd_pins dac8568_driver_2/DAC_DIN_O] \
-  [get_bd_ports DAC2_DIN]
-  connect_bd_net -net dac8568_driver_2_DAC_LDAC_N_O  [get_bd_pins dac8568_driver_2/DAC_LDAC_N_O] \
-  [get_bd_ports DAC2_LDAC_N]
-  connect_bd_net -net dac8568_driver_2_DAC_SCLK_O  [get_bd_pins dac8568_driver_2/DAC_SCLK_O] \
-  [get_bd_ports DAC2_SCLK]
-  connect_bd_net -net dac8568_driver_2_DAC_SYNC_N_O  [get_bd_pins dac8568_driver_2/DAC_SYNC_N_O] \
-  [get_bd_ports DAC2_SYNC_N]
-  connect_bd_net -net dac8568_driver_3_DAC_CLR_N_O  [get_bd_pins dac8568_driver_3/DAC_CLR_N_O] \
-  [get_bd_ports DAC3_CLR_N]
-  connect_bd_net -net dac8568_driver_3_DAC_DIN_O  [get_bd_pins dac8568_driver_3/DAC_DIN_O] \
-  [get_bd_ports DAC3_DIN]
-  connect_bd_net -net dac8568_driver_3_DAC_LDAC_N_O  [get_bd_pins dac8568_driver_3/DAC_LDAC_N_O] \
-  [get_bd_ports DAC3_LDAC_N]
-  connect_bd_net -net dac8568_driver_3_DAC_SCLK_O  [get_bd_pins dac8568_driver_3/DAC_SCLK_O] \
-  [get_bd_ports DAC3_SCLK]
-  connect_bd_net -net dac8568_driver_3_DAC_SYNC_N_O  [get_bd_pins dac8568_driver_3/DAC_SYNC_N_O] \
-  [get_bd_ports DAC3_SYNC_N]
-  connect_bd_net -net dac8568_driver_4_DAC_CLR_N_O  [get_bd_pins dac8568_driver_4/DAC_CLR_N_O] \
-  [get_bd_ports DAC4_CLR_N]
-  connect_bd_net -net dac8568_driver_4_DAC_DIN_O  [get_bd_pins dac8568_driver_4/DAC_DIN_O] \
-  [get_bd_ports DAC4_DIN]
-  connect_bd_net -net dac8568_driver_4_DAC_LDAC_N_O  [get_bd_pins dac8568_driver_4/DAC_LDAC_N_O] \
-  [get_bd_ports DAC4_LDAC_N]
-  connect_bd_net -net dac8568_driver_4_DAC_SCLK_O  [get_bd_pins dac8568_driver_4/DAC_SCLK_O] \
-  [get_bd_ports DAC4_SCLK]
-  connect_bd_net -net dac8568_driver_4_DAC_SYNC_N_O  [get_bd_pins dac8568_driver_4/DAC_SYNC_N_O] \
-  [get_bd_ports DAC4_SYNC_N]
   connect_bd_net -net ddr4_c0_ddr4_ui_clk  [get_bd_pins ddr4/c0_ddr4_ui_clk] \
   [get_bd_pins zynq_ultra_ps_e/maxihpm0_fpd_aclk] \
   [get_bd_pins ddr4_sys_rst/slowest_sync_clk] \
@@ -1169,25 +1026,6 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_pins ddr4/c0_ddr4_aresetn]
   connect_bd_net -net ddr4_sys_rst_peripheral_reset  [get_bd_pins ddr4_sys_rst/peripheral_reset] \
   [get_bd_pins ddr4/sys_rst]
-  connect_bd_net -net dm_const_zero_1_dout \
-    [get_bd_pins dm_const_zero_1/dout] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TVALID_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TLAST_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TVALID_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TLAST_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TVALID_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TLAST_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TVALID_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TLAST_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TIME_VALID_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TIME_VALID_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TIME_VALID_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TIME_VALID_I]
-  connect_bd_net -net dm_const_zero_8_dout  [get_bd_pins dm_const_zero_8/dout] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TDATA_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TDATA_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TDATA_I] \
-  [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TDATA_I]
   connect_bd_net -net global_timestamp_64_0_TIME_O \
     [get_bd_pins global_timestamp_64_0/TIME_O] \
     [get_bd_pins axis_telemetry_data_manager_0/TIME_I] \
@@ -1213,12 +1051,6 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
     [get_bd_pins hpu_telemetry_adapter_0/M_EVENT_TIME_VALID] \
     [get_bd_pins axis_telemetry_data_manager_0/S_HPU_TIME_VALID_I]
 
-  connect_bd_net -net dm_const_zero_64_dout \
-    [get_bd_pins dm_const_zero_64/dout] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC1_TIME_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC2_TIME_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC3_TIME_I] \
-    [get_bd_pins axis_telemetry_data_manager_0/S_DAC4_TIME_I]
   connect_bd_net -net hpu_axis_zero_1_dout  [get_bd_pins hpu_axis_zero_1/dout] \
   [get_bd_pins hpu_core_0/S_AXIS_TVALID] \
   [get_bd_pins hpu_core_0/S_AXIS_TLAST]
@@ -1238,10 +1070,6 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_pins axis_fifo_cmd/s_axis_aresetn] \
   [get_bd_pins cmd_smartconnect_data/aresetn] \
   [get_bd_pins axi_dma_tm/axi_resetn] \
-  [get_bd_pins dac8568_driver_1/ARESETN] \
-  [get_bd_pins dac8568_driver_2/ARESETN] \
-  [get_bd_pins dac8568_driver_3/ARESETN] \
-  [get_bd_pins dac8568_driver_4/ARESETN] \
   [get_bd_pins hpu_control_bridge_0/ARESETN] \
   [get_bd_pins hpu_telemetry_adapter_0/ARESETN] \
   [get_bd_pins hpu_core_0/S_AXI_ARESETN] \
@@ -1273,10 +1101,6 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_pins zynq_ultra_ps_e/saxihpc0_fpd_aclk] \
   [get_bd_pins axi_dma_tm/s_axi_lite_aclk] \
   [get_bd_pins axi_dma_tm/m_axi_s2mm_aclk] \
-  [get_bd_pins dac8568_driver_1/ACLK] \
-  [get_bd_pins dac8568_driver_2/ACLK] \
-  [get_bd_pins dac8568_driver_3/ACLK] \
-  [get_bd_pins dac8568_driver_4/ACLK] \
   [get_bd_pins hpu_control_bridge_0/ACLK] \
   [get_bd_pins hpu_telemetry_adapter_0/ACLK] \
   [get_bd_pins hpu_core_0/CLK_CORE_i] \
@@ -1416,48 +1240,23 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
     [get_bd_pins ad7266_adc4_driver/DROPPED_COUNT_O] \
     [get_bd_pins hpu_control_bridge_0/ADC4_DROPPED_I]
 
-  # Phase 2 waveform DDR interface.
-  connect_bd_intf_net \
-    [get_bd_intf_pins waveform_ddr_subsystem_0/M_AXI] \
-    [get_bd_intf_pins cmd_smartconnect_data/S02_AXI]
-
-  # Use the same clock and reset domain as HPC0 and data DMA.
-  set wf_clk_net [get_bd_nets \
-    -of_objects [get_bd_pins cmd_smartconnect_data/aclk]]
-
-  set wf_resetn_net [get_bd_nets \
-    -of_objects [get_bd_pins cmd_smartconnect_data/aresetn]]
-
-  if {[llength $wf_clk_net] != 1 ||
-      [llength $wf_resetn_net] != 1} {
-    error "Invalid shared HPC0 clock/reset domain"
-  }
-
-  connect_bd_net -net $wf_clk_net \
-    [get_bd_pins waveform_ddr_subsystem_0/CLK_I]
-
-  connect_bd_net -net $wf_resetn_net \
-    [get_bd_pins wf_reset_inv/Op1]
-
-  connect_bd_net \
-    [get_bd_pins wf_reset_inv/Res] \
-    [get_bd_pins waveform_ddr_subsystem_0/RST_I]
-
-  # Temporary safe disable: no waveform descriptor or pop request.
-  foreach {width pins} {
-    1  {LOAD_VALID_I}
-    4  {POP_VALID_I OUT_READY_I CLEAR_VALID_I}
-    5  {LOAD_CHANNEL_I}
-    12 {POP_CHANNELS_I CLEAR_CHANNELS_I}
-    32 {LOAD_ADDR_I LOAD_SAMPLES_I REUSE_SAFE_I}
-  } {
-    set sinks {}
-    foreach pin $pins {
-      lappend sinks \
-        [get_bd_pins waveform_ddr_subsystem_0/$pin]
+  # Active Phase 2 DAC: existing command DMA, telemetry DMA and PS DDR HPC0.
+  connect_bd_intf_net [get_bd_intf_pins phase2_dac_board_0/M_AXI] [get_bd_intf_pins cmd_smartconnect_data/S02_AXI]
+  connect_bd_net [get_bd_pins zynq_ultra_ps_e/pl_clk0] [get_bd_pins phase2_dac_board_0/CLK_I]
+  connect_bd_net [get_bd_pins ps_sys_rst/peripheral_reset] [get_bd_pins phase2_dac_board_0/RST_I]
+  connect_bd_net [get_bd_pins global_timestamp_64_0/TIME_O] [get_bd_pins phase2_dac_board_0/GLOBAL_TIME_I]
+  for {set b 1} {$b <= 4} {incr b} {
+    foreach sig {TDATA TKEEP TVALID TREADY TLAST} {
+      connect_bd_net [get_bd_pins axis_cmd_packet_router_0/M_DAC${b}_${sig}] [get_bd_pins phase2_dac_board_0/S_DAC${b}_${sig}]
     }
-    connect_bd_net \
-      [get_bd_pins wf_zero_${width}/dout] {*}$sinks
+    foreach sig {TDATA TVALID TLAST TIME TIME_VALID} {
+      connect_bd_net [get_bd_pins phase2_dac_board_0/M_DAC${b}_${sig}] [get_bd_pins axis_telemetry_data_manager_0/S_DAC${b}_${sig}_I]
+    }
+    connect_bd_net [get_bd_pins axis_telemetry_data_manager_0/S_DAC${b}_TREADY_O] [get_bd_pins phase2_dac_board_0/M_DAC${b}_TREADY]
+    foreach sig {SYNC_N SCLK DIN LDAC_N CLR_N} {
+      connect_bd_net [get_bd_pins phase2_dac_board_0/DAC${b}_${sig}_O] [get_bd_ports DAC${b}_${sig}]
+    }
+    connect_bd_net [get_bd_pins phase2_dac_board_0/DAC${b}_ACTIVE_O] [get_bd_pins hpu_control_bridge_0/DAC${b}_ACTIVE_I]
   }
 
   # Create address segments
@@ -1481,14 +1280,14 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
     -range 0x80000000 \
     -with_name SEG_WAVEFORM_PS_DDR_LOW \
     -target_address_space \
-      [get_bd_addr_spaces waveform_ddr_subsystem_0/M_AXI] \
+      [get_bd_addr_spaces phase2_dac_board_0/M_AXI] \
     [get_bd_addr_segs zynq_ultra_ps_e/SAXIGP0/HPC0_DDR_LOW] \
     -force
 
   foreach target {HPC0_DDR_HIGH HPC0_LPS_OCM HPC0_QSPI} {
     exclude_bd_addr_seg \
       -target_address_space \
-        [get_bd_addr_spaces waveform_ddr_subsystem_0/M_AXI] \
+        [get_bd_addr_spaces phase2_dac_board_0/M_AXI] \
       [get_bd_addr_segs zynq_ultra_ps_e/SAXIGP0/$target]
   }
 

@@ -107,8 +107,8 @@ entity waveform_ddr_subsystem is
             := (others => '0');
 
         STOP_PENDING_O : out std_logic_vector(31 downto 0)
-            := (others => '0')
-
+            := (others => '0');
+        LOOP_ENABLE_I : in std_logic_vector(31 downto 0) := (others => '0')
     );
 
 end entity;
@@ -430,8 +430,8 @@ begin
 
             STOP_MASK_I => STOP_MASK_I,
             FETCH_ADMIT_O => fetch_admit,
-            STOP_PENDING_O => stop_pending_s
-
+            STOP_PENDING_O => stop_pending_s,
+            LOOP_ENABLE_I => LOOP_ENABLE_I
         );
 
     controller : entity work.waveform_ddr_controller

@@ -16,7 +16,7 @@
 namespace xu5 {
 using Byte = std::uint8_t;
 using Bytes = std::vector<Byte>;
-constexpr Byte V1=0x01, V2=0x02, V3=0x03, SPIKE=0x00, HPU=0x09;
+constexpr Byte V1=0x01, V2=0x02, V3=0x03, V4=0x04, SPIKE=0x00, HPU=0x09;
 constexpr std::size_t MaxSpikeBytes=422;
 constexpr int Pairs=6, Channels=12, Sources=4;
 constexpr std::array<std::pair<int,int>,6> ChannelPairs{{{1,7},{2,8},{3,9},{4,10},{5,11},{6,12}}};
@@ -38,6 +38,9 @@ inline std::uint16_t be16(const Byte *p) {
 inline std::uint32_t be32(const Byte *p) {
     return (std::uint32_t(p[0])<<24)|(std::uint32_t(p[1])<<16)|
            (std::uint32_t(p[2])<<8)|std::uint32_t(p[3]);
+}
+inline std::uint64_t be64(const Byte* p) {
+    return (std::uint64_t(be32(p))<<32)|be32(p+4);
 }
 inline void put32(Bytes& v, std::uint32_t x) {
     v.push_back(Byte((x>>24)&255)); v.push_back(Byte((x>>16)&255));
@@ -64,6 +67,34 @@ inline Bytes adcCommand(Byte source, Byte seq, Byte pairMask) {
     Byte onWire=0;
     for(int i=0;i<6;++i)if(pairMask&(1u<<i))onWire|=Byte(0x80u>>i);
     return buildCommand(source,seq,{onWire});
+}
+inline Bytes adcRatePayload(Byte pairMask,std::uint32_t period) {
+    if(period<146)throw std::invalid_argument("ADC conversion period must be at least 146 PL cycles");
+    Byte wire=0;
+    for(int i=0;i<6;++i)if(pairMask&(1u<<i))wire|=Byte(0x80u>>i);
+    Bytes p{wire};put32(p,period);return p;
+}
+inline std::uint32_t waveformCrc(const std::vector<std::uint16_t>& samples) {
+    std::uint32_t c=0xffffffffu;
+    for(auto x:samples)for(Byte b:{Byte(x>>8),Byte(x)}) {
+        c^=b;for(int i=0;i<8;i++)c=(c>>1)^((0u-(c&1u))&0xedb88320u);
+    }
+    return c^0xffffffffu;
+}
+inline Bytes uploadBegin(Byte ch,Byte token,bool loop,std::uint32_t period,
+                         const std::vector<std::uint16_t>& samples) {
+    if(ch>7 || period<160 || samples.empty() || samples.size()>268435456u)
+        throw std::invalid_argument("Invalid DDR waveform settings");
+    Bytes p{0x30,ch,token,Byte(loop)};put32(p,period);
+    put32(p,std::uint32_t(samples.size()));put32(p,waveformCrc(samples));return p;
+}
+inline Bytes uploadChunk(Byte ch,Byte token,std::uint32_t offset,
+                         const std::vector<std::uint16_t>& samples) {
+    if(ch>7 || offset>=samples.size())throw std::invalid_argument("Invalid upload offset");
+    Bytes p{0x31,ch,token};put32(p,offset);
+    auto end=std::min<std::size_t>(samples.size(),std::size_t(offset)+124);
+    for(auto i=std::size_t(offset);i<end;++i){p.push_back(Byte(samples[i]>>8));p.push_back(Byte(samples[i]));}
+    return p;
 }
 inline Bytes hpuRead(Byte seq, Byte addr) { return buildCommand(HPU,seq,{0x02,addr}); }
 inline Bytes hpuWrite(Byte seq,Byte addr,std::uint32_t data,Byte strobe=0x0f) {
@@ -115,7 +146,7 @@ enum class Kind {Telemetry,CommandEcho};
 struct Frame {
     Kind kind=Kind::Telemetry;
     Byte version=0, seq=0, source=0, lenM1=0;
-    std::uint32_t timestamp=0;
+    std::uint64_t timestamp=0;
     Bytes payload;
     std::size_t total=0;
 };
@@ -123,7 +154,12 @@ inline std::vector<Frame> frameCandidates(const Byte* bytes, std::size_t count) 
     std::vector<Frame> frames;
     if(!bytes || !count) return frames;
     const Byte v=bytes[0];
-    if(v==V3) {
+    if(v==V4) {
+        if(count>=12 && sourceValid(bytes[10])) {
+            const std::size_t sz=std::size_t(bytes[11])+1,total=12+sz;
+            if(total<=count) frames.push_back({Kind::Telemetry,V4,bytes[1],bytes[10],bytes[11],be64(bytes+2),Bytes(bytes+12,bytes+total),total});
+        }
+    } else if(v==V3) {
         if(count>=8 && sourceValid(bytes[6])) {
             const std::size_t sz=std::size_t(bytes[7])+1, total=8+sz;
             if(total<=count) frames.push_back({Kind::Telemetry,V3,bytes[1],bytes[6],bytes[7],be32(bytes+2),Bytes(bytes+8,bytes+total),total});
@@ -148,8 +184,11 @@ inline std::vector<Frame> frameCandidates(const Byte* bytes, std::size_t count) 
 }
 inline Bytes rebuildRaw(const Frame&f){
     Bytes raw;
-    if(f.version==V3 && f.kind==Kind::Telemetry){
-        raw={V3,f.seq};put32(raw,f.timestamp);
+    if(f.version==V4 && f.kind==Kind::Telemetry){
+        raw={V4,f.seq};put32(raw,std::uint32_t(f.timestamp>>32));put32(raw,std::uint32_t(f.timestamp));
+        raw.push_back(f.source);raw.push_back(f.lenM1);
+    }else if(f.version==V3 && f.kind==Kind::Telemetry){
+        raw={V3,f.seq};put32(raw,std::uint32_t(f.timestamp));
         raw.push_back(f.source);raw.push_back(f.lenM1);
     }else if(f.version==V2 && f.kind==Kind::CommandEcho){
         const auto size=f.payload.size()-1;
@@ -180,11 +219,12 @@ public:
         std::vector<Frame> out;
         while(!buf_.empty()) {
             Byte v=buf_[0];
-            if(v!=V1&&v!=V2&&v!=V3){buf_.erase(buf_.begin());++parseErrors;continue;}
+            if(v!=V1&&v!=V2&&v!=V3&&v!=V4){buf_.erase(buf_.begin());++parseErrors;continue;}
             if(v==V2 && buf_.size()>=5 &&
                 (buf_[2]!=SPIKE || std::size_t(be16(buf_.data()+3))+1>MaxSpikeBytes || std::size_t(be16(buf_.data()+3))+1<257)) {
                 buf_.erase(buf_.begin()); ++parseErrors;continue;
             }
+            if(v==V4 && buf_.size()>=12 && !sourceValid(buf_[10])) {buf_.erase(buf_.begin());++parseErrors;continue;}
             if(v==V3 && buf_.size()>=8 && !sourceValid(buf_[6])) {buf_.erase(buf_.begin());++parseErrors;continue;}
             auto candidates=frameCandidates(buf_.data(),buf_.size());
             if(candidates.empty()) {

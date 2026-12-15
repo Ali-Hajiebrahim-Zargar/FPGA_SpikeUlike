@@ -1,3 +1,4 @@
+#define PHASE2_NO_LOG(...) ((void)0)
 /*
  * Copyright (C) 2010 - 2012 Xilinx, Inc.
  * Copyright (C) 2022 - 2024 Advanced Micro Devices, Inc. All rights reserved.
@@ -189,14 +190,14 @@ void platform_setup_timer(void)
 			ConfigPtr->BaseAddr);
 	if (Status != XST_SUCCESS) {
 
-		xil_printf("In %s: Scutimer Cfg initialization failed...\r\n",
+		PHASE2_NO_LOG("In %s: Scutimer Cfg initialization failed...\r\n",
 		__func__);
 		return;
 	}
 
 	Status = XScuTimer_SelfTest(&TimerInstance);
 	if (Status != XST_SUCCESS) {
-		xil_printf("In %s: Scutimer Self test failed...\r\n",
+		PHASE2_NO_LOG("In %s: Scutimer Self test failed...\r\n",
 		__func__);
 		return;
 

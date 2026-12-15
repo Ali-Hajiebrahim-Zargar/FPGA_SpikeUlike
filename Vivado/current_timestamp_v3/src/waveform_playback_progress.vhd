@@ -60,8 +60,8 @@ entity waveform_playback_progress is
         FINISHED_O : out std_logic;
         FINISHED_PULSE_O : out std_logic;
 
-        PROTOCOL_ERROR_O : out std_logic
-
+        PROTOCOL_ERROR_O : out std_logic;
+        LOOP_ENABLE_I : in std_logic := '0'
     );
 
 end entity;
@@ -295,8 +295,13 @@ begin
                             elsif SAMPLE_APPLIED_I = '1' and
                                   applied_r+1 = total_r then
 
-                                state_r <= ST_FINISHED;
-                                finished_pulse_r <= '1';
+                                if LOOP_ENABLE_I = '1' then
+                                    accepted_r <= (others => '0');
+                                    applied_r <= (others => '0');
+                                else
+                                    state_r <= ST_FINISHED;
+                                    finished_pulse_r <= '1';
+                                end if;
 
                             end if;
 
