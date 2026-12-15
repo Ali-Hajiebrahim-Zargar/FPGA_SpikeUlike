@@ -1,0 +1,1660 @@
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+
+entity tb_dac_playback_32ch_phase2 is
+end entity;
+
+architecture sim of tb_dac_playback_32ch_phase2 is
+
+    signal clk : std_logic := '0';
+    signal rst : std_logic := '1';
+
+    signal load_channel : std_logic_vector(4 downto 0)
+        := (others => '0');
+
+    signal load_addr : std_logic_vector(31 downto 0)
+        := (others => '0');
+
+    signal load_samples : std_logic_vector(31 downto 0)
+        := (others => '0');
+
+    signal load_valid : std_logic := '0';
+    signal load_ready : std_logic;
+    signal load_done : std_logic;
+    signal load_error : std_logic_vector(2 downto 0);
+
+    signal reuse_safe : std_logic_vector(31 downto 0)
+        := (others => '1');
+
+    signal stop_mask : std_logic_vector(31 downto 0)
+        := (others => '0');
+
+    signal fetch_admit : std_logic_vector(31 downto 0);
+    signal stop_pending : std_logic_vector(31 downto 0);
+
+    signal enabled : std_logic_vector(31 downto 0);
+    signal finished : std_logic_vector(31 downto 0);
+
+    signal remaining : std_logic_vector(1023 downto 0);
+    signal addresses : std_logic_vector(1023 downto 0);
+    signal levels : std_logic_vector(511 downto 0);
+
+    signal channel_error : std_logic_vector(95 downto 0);
+
+    signal owner_valid : std_logic;
+    signal owner_channel : std_logic_vector(4 downto 0);
+
+    signal reader_busy : std_logic;
+    signal protocol_error : std_logic;
+    signal unpacker_error : std_logic;
+
+    signal arid : std_logic_vector(0 downto 0);
+    signal araddr : std_logic_vector(31 downto 0);
+    signal arlen : std_logic_vector(7 downto 0);
+    signal arsize : std_logic_vector(2 downto 0);
+    signal arburst : std_logic_vector(1 downto 0);
+
+    signal arvalid : std_logic;
+    signal arready : std_logic := '0';
+
+    signal rdata : std_logic_vector(127 downto 0)
+        := (others => '0');
+
+    signal rresp : std_logic_vector(1 downto 0)
+        := "00";
+
+    signal rlast : std_logic := '0';
+    signal rvalid : std_logic := '0';
+    signal rready : std_logic;
+
+    signal pop_channels : std_logic_vector(11 downto 0)
+        := (others => '0');
+
+    signal pop_valid : std_logic_vector(3 downto 0)
+        := (others => '0');
+
+    signal pop_ready : std_logic_vector(3 downto 0);
+
+    signal out_channels : std_logic_vector(11 downto 0);
+    signal out_data : std_logic_vector(63 downto 0);
+    signal out_valid : std_logic_vector(3 downto 0);
+
+    signal out_ready : std_logic_vector(3 downto 0)
+        := (others => '0');
+
+    signal clear_channels : std_logic_vector(11 downto 0)
+        := (others => '0');
+
+    signal clear_valid : std_logic_vector(3 downto 0)
+        := (others => '0');
+
+    signal clear_ready : std_logic_vector(3 downto 0);
+
+    signal empty_flags : std_logic_vector(31 downto 0);
+
+    signal data_pattern : std_logic_vector(127 downto 0)
+        := x"12341234123412341234123412341234";
+
+    signal stop_request : std_logic_vector(31 downto 0)
+        := (others => '0');
+
+    signal stop_ready : std_logic_vector(31 downto 0);
+    signal stop_busy : std_logic_vector(31 downto 0);
+    signal stop_done : std_logic_vector(31 downto 0);
+
+    signal dac_request : std_logic_vector(31 downto 0);
+
+    signal dac_safe : std_logic_vector(31 downto 0)
+        := (others => '1');
+
+    signal sample_want : std_logic_vector(31 downto 0)
+        := (others => '0');
+
+    signal sample_take : std_logic_vector(31 downto 0)
+        := (others => '0');
+
+    signal sample_valid : std_logic_vector(31 downto 0);
+    signal sample_data : std_logic_vector(511 downto 0);
+
+    signal dac_idle : std_logic_vector(31 downto 0)
+        := (others => '1');
+
+    signal sample_error : std_logic_vector(3 downto 0);
+
+    signal pop_handshakes : natural := 0;
+    signal response_handshakes : natural := 0;
+
+    signal parallel_pop_cycles : natural := 0;
+    signal parallel_response_cycles : natural := 0;
+
+    signal sched_load_done : std_logic := '0';
+
+    signal load_ch : std_logic_vector(2 downto 0)
+        := (others => '0');
+
+    signal load_period : std_logic_vector(31 downto 0)
+        := (others => '0');
+
+    signal start_valid : std_logic := '0';
+
+    signal start_mask : std_logic_vector(7 downto 0)
+        := x"03";
+
+    signal scheduler_idle_mask : std_logic_vector(7 downto 0);
+    signal stop_valid : std_logic := '0';
+
+    signal spi_start : std_logic;
+    signal spi_busy : std_logic;
+    signal spi_done : std_logic;
+
+    signal frame_control : std_logic_vector(3 downto 0);
+    signal frame_address : std_logic_vector(3 downto 0);
+    signal frame_feature : std_logic_vector(3 downto 0);
+    signal frame_data : std_logic_vector(15 downto 0);
+
+    signal frame_word : std_logic_vector(31 downto 0);
+
+    signal sync_n : std_logic;
+    signal sclk : std_logic;
+    signal din : std_logic;
+    signal ldac_n : std_logic;
+
+    signal valid_mask : std_logic_vector(7 downto 0);
+    signal armed_mask : std_logic_vector(7 downto 0);
+    signal active_mask : std_logic_vector(7 downto 0);
+
+    signal sched_busy : std_logic;
+    signal overrun : std_logic;
+
+    signal frames0 : natural := 0;
+    signal frames1 : natural := 0;
+
+    signal applied0 : natural := 0;
+    signal applied1 : natural := 0;
+
+    signal zero_frames : natural := 0;
+    signal zero_applied : natural := 0;
+
+    signal ldac_pulses : natural := 0;
+    signal wire_count : natural := 0;
+
+    signal expected_wire : std_logic_vector(31 downto 0)
+        := (others => '0');
+
+
+    signal resetn : std_logic;
+    signal bank_idle : std_logic_vector(7 downto 0);
+
+    signal wr_en : std_logic := '0';
+    signal wr_channel : std_logic_vector(2 downto 0)
+        := (others => '0');
+    signal wr_addr : std_logic_vector(6 downto 0)
+        := (others => '0');
+    signal wr_data : std_logic_vector(15 downto 0)
+        := (others => '0');
+
+    signal mem_en : std_logic;
+    signal mem_channel : std_logic_vector(2 downto 0);
+    signal mem_addr : std_logic_vector(6 downto 0);
+    signal mem_data : std_logic_vector(15 downto 0);
+    signal mem_valid : std_logic;
+
+    signal mode_valid : std_logic_vector(7 downto 0)
+        := (others => '0');
+    signal mode_ddr : std_logic_vector(7 downto 0)
+        := (others => '0');
+
+    signal mode_safe : std_logic_vector(7 downto 0);
+    signal mode_ready : std_logic_vector(7 downto 0);
+    signal mode_done : std_logic_vector(7 downto 0);
+    signal source_ddr : std_logic_vector(7 downto 0);
+
+    signal quiesce : std_logic_vector(7 downto 0);
+    signal want : std_logic_vector(7 downto 0);
+    signal ddr_want : std_logic_vector(7 downto 0);
+    signal ddr_take : std_logic_vector(7 downto 0);
+    signal ddr_valid : std_logic_vector(7 downto 0);
+    signal ddr_data : std_logic_vector(127 downto 0);
+
+    signal req_channel : std_logic_vector(2 downto 0);
+    signal req_addr : std_logic_vector(6 downto 0);
+    signal req_valid : std_logic;
+    signal req_ready : std_logic;
+
+    signal rsp_channel : std_logic_vector(2 downto 0);
+    signal rsp_data : std_logic_vector(15 downto 0);
+    signal rsp_valid : std_logic;
+    signal rsp_ready : std_logic;
+
+    signal busy : std_logic_vector(7 downto 0);
+
+    signal source_requests : natural := 0;
+    signal source_responses : natural := 0;
+    signal ddr_takes : natural := 0;
+
+    signal done0_count : natural := 0;
+    signal done1_count : natural := 0;
+    signal cleared1_count : natural := 0;
+
+    function bram_value(
+        ch : natural;
+        addr : natural
+    ) return std_logic_vector is
+    begin
+        return std_logic_vector(
+            to_unsigned(16#4000#+ch*128+addr,16)
+        );
+    end function;
+
+    type bank_count_t is array(0 to 3) of natural;
+
+    signal f_mode_valid : std_logic_vector(31 downto 0)
+        := (others => '0');
+
+    signal f_mode_ready : std_logic_vector(31 downto 0);
+    signal f_mode_done : std_logic_vector(31 downto 0);
+    signal f_mode_safe : std_logic_vector(31 downto 0);
+    signal f_source_ddr : std_logic_vector(31 downto 0);
+
+    signal f_load : std_logic_vector(3 downto 0)
+        := (others => '0');
+
+    signal f_load_ch : std_logic_vector(2 downto 0)
+        := (others => '0');
+
+    signal f_start : std_logic_vector(3 downto 0)
+        := (others => '0');
+
+    signal f_valid : std_logic_vector(31 downto 0);
+    signal f_armed : std_logic_vector(31 downto 0);
+    signal f_active : std_logic_vector(31 downto 0);
+
+    signal f_bank_idle : std_logic_vector(31 downto 0);
+    signal f_sched_idle : std_logic_vector(31 downto 0);
+
+    signal f_sched_busy : std_logic_vector(3 downto 0);
+    signal f_overrun : std_logic_vector(3 downto 0);
+
+    signal f_sync : std_logic_vector(3 downto 0);
+    signal f_sclk : std_logic_vector(3 downto 0);
+    signal f_din : std_logic_vector(3 downto 0);
+    signal f_ldac : std_logic_vector(3 downto 0);
+
+    signal f_frame_control : std_logic_vector(15 downto 0);
+    signal f_frame_address : std_logic_vector(15 downto 0);
+    signal f_frame_feature : std_logic_vector(15 downto 0);
+    signal f_frame_data : std_logic_vector(63 downto 0);
+    signal f_frame_word : std_logic_vector(127 downto 0);
+
+    signal f_spi_start : std_logic_vector(3 downto 0);
+    signal f_spi_busy : std_logic_vector(3 downto 0);
+
+    signal f_wire_count : bank_count_t
+        := (others => 0);
+
+    signal f_ldac_count : bank_count_t
+        := (others => 0);
+
+    signal f_data_applied : std_logic_vector(31 downto 0);
+    signal f_zero_applied : std_logic_vector(31 downto 0);
+
+    signal f_take_seen : std_logic_vector(31 downto 0)
+        := (others => '0');
+
+    signal f_stop_seen : std_logic_vector(31 downto 0)
+        := (others => '0');
+
+    signal f_overlap : std_logic := '0';
+
+    signal ar_count : natural := 0;
+    signal r_count : natural := 0;
+
+begin
+
+    clk <= not clk after 5 ns;
+
+    -- Real idle feedback from all four playback cores.
+
+    dac_idle <= f_bank_idle;
+
+    f_mode_safe <=
+        dac_safe and empty_flags and
+        not enabled and not stop_busy and not stop_pending;
+
+    four_playback : entity work.dac8568_playback_32ch_phase2
+
+        generic map (
+            G_CLK_FREQ_HZ => 100000000,
+            G_SCLK_FREQ_HZ => 25000000,
+            G_SYNC_HIGH_CYCLES => 8,
+            G_LDAC_LOW_CYCLES => 10
+        )
+
+        port map (
+            clk => clk,
+            rst => rst,
+            enable_i => "1111",
+            wr_en => "0000",
+            wr_channel => (others => '0'),
+            wr_addr => (others => '0'),
+            wr_data => (others => '0'),
+            load_begin => "0000",
+            sched_load_done => f_load,
+            load_ch => f_load_ch & f_load_ch & f_load_ch & f_load_ch,
+            load_flags => x"02020202",
+            load_count => x"01010101",
+            load_period => x"000186A0000186A0000186A0000186A0",
+            start_valid => f_start,
+            start_mask => x"FFFFFFFF",
+            stop_valid => "0000",
+            stop_mask => x"00000000",
+            stop_channel_valid => "0000",
+            stop_channel => (others => '0'),
+            mode_valid => f_mode_valid,
+            mode_ddr => x"FFFFFFFF",
+            mode_safe => f_mode_safe,
+            mode_ready => f_mode_ready,
+            mode_done => f_mode_done,
+            source_ddr => f_source_ddr,
+            ddr_valid => sample_valid,
+            ddr_data => sample_data,
+            ddr_want => sample_want,
+            ddr_take => sample_take,
+            quiesce => dac_request,
+            scheduler_idle_mask => f_sched_idle,
+            bank_idle => f_bank_idle,
+            valid_mask => f_valid,
+            armed_mask => f_armed,
+            active_mask => f_active,
+            sched_busy => f_sched_busy,
+            overrun => f_overrun,
+            sync_n => f_sync,
+            sclk => f_sclk,
+            din => f_din,
+            ldac_n => f_ldac,
+            spi_start => f_spi_start,
+            spi_busy => f_spi_busy,
+            frame_control => f_frame_control,
+            frame_address => f_frame_address,
+            frame_feature => f_frame_feature,
+            frame_data => f_frame_data,
+            frame_word => f_frame_word
+        );
+
+    four_dacs : for b in 0 to 3 generate
+
+        signal control_s : std_logic_vector(3 downto 0);
+        signal address_s : std_logic_vector(3 downto 0);
+        signal feature_s : std_logic_vector(3 downto 0);
+
+        signal data_s : std_logic_vector(15 downto 0);
+        signal word_s : std_logic_vector(31 downto 0);
+
+        signal expected_wire_s : std_logic_vector(31 downto 0)
+            := (others => '0');
+
+        signal applied_r : std_logic_vector(7 downto 0)
+            := (others => '0');
+
+        signal zero_r : std_logic_vector(7 downto 0)
+            := (others => '0');
+
+    begin
+
+        f_data_applied(8*b+7 downto 8*b) <= applied_r;
+        f_zero_applied(8*b+7 downto 8*b) <= zero_r;
+
+        control_s <= f_frame_control(4*b+3 downto 4*b);
+        address_s <= f_frame_address(4*b+3 downto 4*b);
+        feature_s <= f_frame_feature(4*b+3 downto 4*b);
+        data_s <= f_frame_data(16*b+15 downto 16*b);
+        word_s <= f_frame_word(32*b+31 downto 32*b);
+
+        -- Decode the physical-interface RTL signals
+        -- independently for every DAC core.
+
+        wire_monitor : process(rst,f_sync(b),f_sclk(b))
+
+            variable bits : natural range 0 to 32 := 0;
+
+            variable received :
+                std_logic_vector(31 downto 0)
+                := (others => '0');
+
+        begin
+
+            if rst = '1' then
+
+                bits := 0;
+                received := (others => '0');
+                f_wire_count(b) <= 0;
+
+            elsif falling_edge(f_sync(b)) then
+
+                bits := 0;
+                received := (others => '0');
+
+            elsif falling_edge(f_sclk(b)) and
+                  f_sync(b) = '0' then
+
+                assert bits < 32
+                    report "Excess SPI clocks"
+                    severity failure;
+
+                received :=
+                    received(30 downto 0) & f_din(b);
+
+                bits := bits+1;
+
+            elsif rising_edge(f_sync(b)) then
+
+                assert bits = 32
+                    report "Incorrect SPI frame length"
+                    severity failure;
+
+                assert received = expected_wire_s
+                    report "Four-DAC serialized word mismatch"
+                    severity failure;
+
+                f_wire_count(b) <= f_wire_count(b)+1;
+
+            end if;
+
+        end process;
+
+        -- Check every data word against its global
+        -- channel index, then account for LDAC.
+
+        dac_monitor : process(clk)
+
+            variable ch : natural range 0 to 15;
+
+            variable pending_data :
+                std_logic_vector(7 downto 0)
+                := (others => '0');
+
+            variable pending_zero :
+                std_logic_vector(7 downto 0)
+                := (others => '0');
+
+            variable previous_ldac : std_logic := '1';
+
+        begin
+
+            if rising_edge(clk) then
+
+                if rst = '1' then
+
+                    pending_data := (others => '0');
+                    pending_zero := (others => '0');
+
+                    applied_r <= (others => '0');
+                    zero_r <= (others => '0');
+
+                    previous_ldac := '1';
+
+                    expected_wire_s <= (others => '0');
+
+                    f_ldac_count(b) <= 0;
+
+                else
+
+                    if f_spi_start(b) = '1' then
+
+                        assert f_spi_busy(b) = '0'
+                            report "SPI start while busy"
+                            severity failure;
+
+                        assert control_s = "0000" and
+                               feature_s = "0000"
+                            report "Unexpected DAC control word"
+                            severity failure;
+
+                        ch := to_integer(unsigned(address_s));
+
+                        assert ch < 8
+                            report "Invalid DAC channel address"
+                            severity failure;
+
+                        expected_wire_s <= word_s;
+
+                        if data_s = x"0000" then
+
+                            assert zero_r(ch) = '0' and
+                                   pending_zero(ch) = '0' and
+                                   applied_r(ch) = '1' and
+                                   pending_data = x"00"
+                                report "Invalid or duplicate zero frame"
+                                severity failure;
+
+                            pending_zero(ch) := '1';
+
+                        else
+
+                            assert unsigned(data_s) =
+                                to_unsigned(
+                                    16#9000#+8*b+ch,16
+                                )
+                                report "Global channel sample mismatch"
+                                severity failure;
+
+                            assert applied_r(ch) = '0' and
+                                   pending_data(ch) = '0' and
+                                   pending_zero = x"00"
+                                report "Unexpected duplicate sample"
+                                severity failure;
+
+                            pending_data(ch) := '1';
+
+                        end if;
+
+                    end if;
+
+                    if previous_ldac = '1' and
+                       f_ldac(b) = '0' then
+
+                        assert f_spi_busy(b) = '0' and
+                               f_sync(b) = '1'
+                            report "LDAC before SPI completion"
+                            severity failure;
+
+                        if pending_data /= x"00" then
+
+                            assert pending_data = x"FF" and
+                                   pending_zero = x"00"
+                                report "Incomplete eight-channel start"
+                                severity failure;
+
+                            applied_r <=
+                                applied_r or pending_data;
+
+                        else
+
+                            assert pending_zero = x"FF"
+                                report "Incomplete eight-channel stop"
+                                severity failure;
+
+                            zero_r <= zero_r or pending_zero;
+
+                        end if;
+
+                        pending_data := (others => '0');
+                        pending_zero := (others => '0');
+
+                        f_ldac_count(b) <=
+                            f_ldac_count(b)+1;
+
+                    end if;
+
+                    previous_ldac := f_ldac(b);
+
+                end if;
+
+            end if;
+
+        end process;
+
+    end generate;
+
+    -- Verify unique sample consumption and safe
+    -- stop completion for every global channel.
+
+    four_core_monitor : process(clk)
+
+    begin
+
+        if rising_edge(clk) then
+
+            if rst = '1' then
+
+                f_take_seen <= (others => '0');
+                f_stop_seen <= (others => '0');
+                f_overlap <= '0';
+
+            else
+
+                for ch in 0 to 31 loop
+
+                    if sample_take(ch) = '1' then
+
+                        assert sample_valid(ch) = '1' and
+                               dac_request(ch) = '0' and
+                               f_take_seen(ch) = '0'
+                            report "Invalid or duplicate sample take"
+                            severity failure;
+
+                        f_take_seen(ch) <= '1';
+
+                    end if;
+
+                    if stop_done(ch) = '1' then
+
+                        assert f_stop_seen(ch) = '0'
+                            report "Duplicate stop completion"
+                            severity failure;
+
+                        assert f_zero_applied(ch) = '1' and
+                               f_bank_idle(ch) = '1' and
+                               dac_safe(ch) = '1' and
+                               empty_flags(ch) = '1' and
+                               sample_valid(ch) = '0' and
+                               enabled(ch) = '0' and
+                               stop_pending(ch) = '0'
+                            report "Premature stop completion"
+                            severity failure;
+
+                        assert not (
+                            owner_valid = '1' and
+                            to_integer(unsigned(owner_channel)) = ch
+                        )
+                            report "Stop completed with DDR owner"
+                            severity failure;
+
+                        f_stop_seen(ch) <= '1';
+
+                    end if;
+
+                end loop;
+
+                if f_spi_start(3) = '1' and
+                   stop_busy(7 downto 0) /= x"00" then
+
+                    f_overlap <= '1';
+
+                end if;
+
+                assert sample_error = "0000"
+                    severity failure;
+
+            end if;
+
+        end if;
+
+    end process;
+
+    sample_interface : entity work.dac_ddr_sample_interface_32ch
+
+        port map (
+
+            CLK_I => clk,
+            RST_I => rst,
+
+            FETCH_WANT_I => sample_want,
+            FIFO_EMPTY_I => empty_flags,
+
+            POP_CHANNELS_O => pop_channels,
+            POP_VALID_O => pop_valid,
+            POP_READY_I => pop_ready,
+
+            OUT_CHANNELS_I => out_channels,
+            OUT_DATA_I => out_data,
+            OUT_VALID_I => out_valid,
+            OUT_READY_O => out_ready,
+
+            SAMPLE_DATA_O => sample_data,
+            SAMPLE_VALID_O => sample_valid,
+            SAMPLE_TAKE_I => sample_take,
+
+            QUIESCE_REQ_I => dac_request,
+            DAC_IDLE_I => dac_idle,
+            QUIESCENT_O => dac_safe,
+
+            PROTOCOL_ERROR_O => sample_error
+
+        );
+
+    sample_monitor : process(clk)
+
+        variable pop_n : natural;
+        variable response_n : natural;
+        variable global_ch : natural range 0 to 31;
+
+    begin
+
+        if rising_edge(clk) then
+
+            if rst = '1' then
+
+                pop_handshakes <= 0;
+                response_handshakes <= 0;
+
+                parallel_pop_cycles <= 0;
+                parallel_response_cycles <= 0;
+
+            else
+
+                pop_n := 0;
+                response_n := 0;
+
+                for b in 0 to 3 loop
+
+                    if pop_valid(b) = '1' and
+                       pop_ready(b) = '1' then
+
+                        global_ch := 8*b +
+                            to_integer(unsigned(
+                                pop_channels(
+                                    3*b+2 downto 3*b
+                                )
+                            ));
+
+                        assert dac_request(global_ch) = '0'
+                            report "Pop accepted during stop"
+                            severity failure;
+
+                        pop_n := pop_n+1;
+
+                    end if;
+
+                    if out_valid(b) = '1' and
+                       out_ready(b) = '1' then
+
+                        response_n := response_n+1;
+
+                    end if;
+
+                end loop;
+
+                pop_handshakes <= pop_handshakes+pop_n;
+
+                response_handshakes <=
+                    response_handshakes+response_n;
+
+                if pop_n = 4 then
+
+                    parallel_pop_cycles <=
+                        parallel_pop_cycles+1;
+
+                end if;
+
+                if response_n = 4 then
+
+                    parallel_response_cycles <=
+                        parallel_response_cycles+1;
+
+                end if;
+
+                assert sample_error = "0000"
+                    report "Unexpected sample interface error"
+                    severity failure;
+
+                assert (sample_valid and dac_request) =
+                       x"00000000"
+                    report "Stopped sample exposed"
+                    severity failure;
+
+                assert (dac_safe and not dac_idle) =
+                       x"00000000"
+                    report "Premature DAC quiescence"
+                    severity failure;
+
+            end if;
+
+        end if;
+
+    end process;
+
+    dut : entity work.waveform_ddr_lifecycle_subsystem
+        generic map (
+            G_FIFO_DEPTH => 256
+        )
+        port map (
+            CLK_I => clk,
+            RST_I => rst,
+
+            LOAD_CHANNEL_I => load_channel,
+            LOAD_ADDR_I => load_addr,
+            LOAD_SAMPLES_I => load_samples,
+            LOAD_VALID_I => load_valid,
+            LOAD_READY_O => load_ready,
+            LOAD_DONE_O => load_done,
+            LOAD_ERROR_O => load_error,
+
+            REUSE_SAFE_I => reuse_safe,
+
+            M_AXI_ARID => arid,
+            M_AXI_ARADDR => araddr,
+            M_AXI_ARLEN => arlen,
+            M_AXI_ARSIZE => arsize,
+            M_AXI_ARBURST => arburst,
+            M_AXI_ARLOCK => open,
+            M_AXI_ARCACHE => open,
+            M_AXI_ARPROT => open,
+            M_AXI_ARQOS => open,
+            M_AXI_ARVALID => arvalid,
+            M_AXI_ARREADY => arready,
+
+            M_AXI_RID => "0",
+            M_AXI_RDATA => rdata,
+            M_AXI_RRESP => rresp,
+            M_AXI_RLAST => rlast,
+            M_AXI_RVALID => rvalid,
+            M_AXI_RREADY => rready,
+
+            POP_CHANNELS_I => pop_channels,
+            POP_VALID_I => pop_valid,
+            POP_READY_O => pop_ready,
+
+            OUT_CHANNELS_O => out_channels,
+            OUT_DATA_O => out_data,
+            OUT_VALID_O => out_valid,
+            OUT_READY_I => out_ready,
+
+            CLEAR_CHANNELS_O => clear_channels,
+            CLEAR_VALID_O => clear_valid,
+            CLEAR_READY_O => clear_ready,
+
+            LEVELS_O => levels,
+            EMPTY_O => empty_flags,
+            FULL_O => open,
+
+            DESC_ENABLE_O => enabled,
+            DESC_ADDR_O => addresses,
+            DESC_REMAIN_O => remaining,
+            DESC_BASE_O => open,
+            DESC_TOTAL_O => open,
+
+            FETCH_FINISHED_O => finished,
+            CHANNEL_ERROR_O => channel_error,
+
+            OWNER_VALID_O => owner_valid,
+            OWNER_CHANNEL_O => owner_channel,
+
+            READER_BUSY_O => reader_busy,
+            PROTOCOL_ERROR_O => protocol_error,
+            UNPACKER_ERROR_O => unpacker_error,
+
+            STOP_REQUEST_I => stop_request,
+            STOP_READY_O => stop_ready,
+            STOP_BUSY_O => stop_busy,
+            STOP_DONE_O => stop_done,
+
+            DAC_QUIESCE_REQ_O => dac_request,
+            DAC_QUIESCENT_I => dac_safe,
+            FETCH_ADMIT_O => fetch_admit,
+            STOP_PENDING_O => stop_pending
+        );
+
+    monitor : process(clk)
+    begin
+
+        if rising_edge(clk) then
+
+            if rst = '1' then
+
+                ar_count <= 0;
+                r_count <= 0;
+
+            else
+
+                if arvalid = '1' and arready = '1' then
+                    ar_count <= ar_count+1;
+                end if;
+
+                if rvalid = '1' and rready = '1' then
+                    r_count <= r_count+1;
+                end if;
+
+                assert protocol_error = '0'
+                    report "Unexpected descriptor protocol error"
+                    severity failure;
+
+                assert unpacker_error = '0'
+                    report "Unexpected unpacker error"
+                    severity failure;
+
+            end if;
+
+        end if;
+
+    end process;
+
+    stimulus : process
+
+        procedure step is
+        begin
+            wait until rising_edge(clk);
+            wait for 1 ns;
+        end procedure;
+
+        procedure publish(
+            ch : natural;
+            addr : std_logic_vector(31 downto 0);
+            count : natural
+        ) is
+        begin
+
+            load_channel <= std_logic_vector(to_unsigned(ch,5));
+            load_addr <= addr;
+            load_samples <= std_logic_vector(to_unsigned(count,32));
+            load_valid <= '1';
+
+            wait for 1 ns;
+
+            assert load_ready = '1'
+                report "Unexpected load rejection"
+                severity failure;
+
+            step;
+
+            assert load_done = '1' and load_error = "000"
+                report "Descriptor publication failed"
+                severity failure;
+
+            load_valid <= '0';
+
+        end procedure;
+
+        procedure await_ar(
+            ch : natural;
+            addr : std_logic_vector(31 downto 0);
+            beats : natural
+        ) is
+        begin
+
+            for i in 1 to 1000 loop
+                exit when arvalid = '1';
+                step;
+            end loop;
+
+            assert arvalid = '1'
+                report "AXI address request timeout"
+                severity failure;
+
+            assert araddr = addr and
+                   to_integer(unsigned(arlen))+1 = beats
+                report "Incorrect AXI burst"
+                severity failure;
+
+            assert arid = "0" and
+                   arsize = "100" and
+                   arburst = "01"
+                report "Incorrect AXI sidebands"
+                severity failure;
+
+            assert owner_valid = '1' and
+                   to_integer(unsigned(owner_channel)) = ch
+                report "Incorrect burst owner"
+                severity failure;
+
+        end procedure;
+
+        procedure accept_ar is
+        begin
+
+            arready <= '1';
+            step;
+            arready <= '0';
+
+        end procedure;
+
+        procedure send_beat(
+            index_value : natural;
+            total_beats : natural;
+            response : std_logic_vector(1 downto 0)
+        ) is
+        begin
+
+            rdata <= data_pattern;
+            rresp <= response;
+
+            if index_value+1 = total_beats then
+                rlast <= '1';
+            else
+                rlast <= '0';
+            end if;
+
+            rvalid <= '1';
+
+            wait for 1 ns;
+
+            assert rready = '1'
+                report "Reader not ready for response"
+                severity failure;
+
+            step;
+
+            rvalid <= '0';
+            rlast <= '0';
+            rresp <= "00";
+
+        end procedure;
+
+
+
+        procedure await_release(ch : natural) is
+        begin
+
+            for i in 1 to 2000 loop
+
+                exit when enabled(ch) = '0' and
+                    stop_pending(ch) = '0' and
+                    not (
+                        owner_valid = '1' and
+                        to_integer(unsigned(owner_channel)) = ch
+                    );
+
+                step;
+
+            end loop;
+
+            assert enabled(ch) = '0' and
+                   stop_pending(ch) = '0' and
+                   fetch_admit(ch) = '0'
+                report "Descriptor release timeout"
+                severity failure;
+
+            assert not (
+                owner_valid = '1' and
+                to_integer(unsigned(owner_channel)) = ch
+            )
+                report "Released channel remains owned"
+                severity failure;
+
+        end procedure;
+
+        procedure quiet_bus(cycles : positive) is
+        begin
+
+            for i in 1 to cycles loop
+
+                step;
+
+                assert arvalid = '0'
+                    report "Unexpected new AXI request"
+                    severity failure;
+
+            end loop;
+
+        end procedure;
+
+        procedure write_bram(
+            addr : natural
+        ) is
+        begin
+
+            wr_channel <= "000";
+            wr_addr <= std_logic_vector(to_unsigned(addr,7));
+            wr_data <= bram_value(0,addr);
+            wr_en <= '1';
+
+            step;
+            wr_en <= '0';
+
+        end procedure;
+
+        procedure load_descriptor(
+            ch : natural;
+            period : natural
+        ) is
+        begin
+
+            load_ch <= std_logic_vector(to_unsigned(ch,3));
+            load_period <= std_logic_vector(to_unsigned(period,32));
+            sched_load_done <= '1';
+
+            step;
+            sched_load_done <= '0';
+
+        end procedure;
+
+        procedure start_channels(
+            mask : std_logic_vector(7 downto 0)
+        ) is
+        begin
+
+            start_mask <= mask;
+            start_valid <= '1';
+
+            step;
+            start_valid <= '0';
+
+        end procedure;
+
+        procedure wait_ddr_spi(
+            value : std_logic_vector(15 downto 0)
+        ) is
+        begin
+
+            for cycle in 1 to 5000 loop
+
+                step;
+
+                exit when spi_start = '1' and
+                          frame_address = x"1" and
+                          frame_data = value;
+
+            end loop;
+
+            assert spi_start = '1' and
+                   frame_address = x"1" and
+                   frame_data = value
+                report "Expected DDR SPI frame not issued"
+                severity failure;
+
+            step;
+
+            assert spi_busy = '1'
+                severity failure;
+
+        end procedure;
+
+        procedure request_stop(ch : natural) is
+        begin
+
+            assert stop_ready(ch) = '1'
+                severity failure;
+
+            stop_request(ch) <= '1';
+
+            wait for 1 ns;
+
+            assert dac_request(ch) = '1'
+                severity failure;
+
+            step;
+
+            stop_request(ch) <= '0';
+
+            assert stop_busy(ch) = '1'
+                severity failure;
+
+        end procedure;
+
+        procedure await_ddr_stop(count : natural) is
+        begin
+
+            for cycle in 1 to 10000 loop
+
+                exit when done1_count = count;
+                step;
+
+            end loop;
+
+            assert done1_count = count and
+                   stop_busy(1) = '0' and
+                   enabled(1) = '0' and
+                   empty_flags(1) = '1' and
+                   sample_valid(1) = '0' and
+                   scheduler_idle_mask(1) = '1' and
+                   valid_mask(1) = '0'
+                report "End-to-end stop timeout"
+                severity failure;
+
+        end procedure;
+
+        variable saved_bram : natural;
+
+        variable seen : std_logic_vector(31 downto 0);
+        variable parallel_cycles : natural;
+        variable done_count : natural;
+
+    begin
+
+        step;
+        step;
+
+        rst <= '0';
+        step;
+
+        -- ==============================================
+        -- Test 1:
+        -- Select DDR independently for all 32 channels.
+
+        wait for 1 ns;
+
+        assert f_mode_ready = x"FFFFFFFF"
+            report "Source configuration not ready"
+            severity failure;
+
+        f_mode_valid <= x"FFFFFFFF";
+
+        step;
+
+        f_mode_valid <= x"00000000";
+
+        assert f_source_ddr = x"FFFFFFFF" and
+               f_mode_done = x"FFFFFFFF"
+            severity failure;
+
+        report "ALL_32_DDR_SOURCE_MODES_PASS";
+
+        -- Publish one unique sample for channels 0-30.
+
+        for ch in 0 to 30 loop
+
+            data_pattern <= std_logic_vector(
+                to_unsigned(16#9000#+ch,128)
+            );
+
+            publish(
+                ch,
+                std_logic_vector(
+                    to_unsigned(
+                        16#40000000#+ch*4096,32
+                    )
+                ),
+                1
+            );
+
+            await_ar(
+                ch,
+                std_logic_vector(
+                    to_unsigned(
+                        16#40000000#+ch*4096,32
+                    )
+                ),
+                1
+            );
+
+            accept_ar;
+            send_beat(0,1,"00");
+            await_release(ch);
+
+            assert unsigned(
+                levels(16*ch+15 downto 16*ch)
+            ) = to_unsigned(1,16)
+                severity failure;
+
+        end loop;
+
+        -- Publish channel 31 but deliberately stall
+        -- the AXI address handshake.
+
+        data_pattern <= std_logic_vector(
+            to_unsigned(16#901F#,128)
+        );
+
+        publish(31,x"4001F000",1);
+
+        await_ar(31,x"4001F000",1);
+
+        assert ar_count = 31 and
+               r_count = 31 and
+               empty_flags(31) = '1' and
+               arvalid = '1'
+            severity failure;
+
+        report "LAST_DAC_CHANNEL_AXI_STALL_CREATED";
+
+        -- Arm all four schedulers.
+
+        for local_ch in 0 to 7 loop
+
+            f_load_ch <= std_logic_vector(
+                to_unsigned(local_ch,3)
+            );
+
+            f_load <= "1111";
+
+            step;
+
+        end loop;
+
+        f_load <= "0000";
+        step;
+
+        assert f_valid = x"FFFFFFFF" and
+               f_armed = x"FFFFFFFF" and
+               f_active = x"00000000"
+            severity failure;
+
+        report "ALL_FOUR_DAC_SCHEDULERS_ARMED_PASS";
+
+        -- Start all four banks together. DAC 4 must
+        -- wait for its missing eighth sample only.
+
+        f_start <= "1111";
+        step;
+        f_start <= "0000";
+
+        for cycle in 1 to 10000 loop
+
+            step;
+
+            assert f_data_applied(31 downto 24) = x"00"
+                severity failure;
+
+            assert f_wire_count(3) = 0 and
+                   arvalid = '1' and
+                   araddr = x"4001F000"
+                report "Stalled bank started prematurely"
+                severity failure;
+
+            exit when f_data_applied(23 downto 0) =
+                      x"FFFFFF";
+
+        end loop;
+
+        -- The wire monitor records sample application
+        -- at LDAC falling. ACTIVE is updated only
+        -- after the complete LDAC-low interval.
+
+        report "TASK73B_FIRST_APPLIED_MASK=" &
+               to_hstring(f_data_applied);
+
+        report "TASK73B_FIRST_ACTIVE_MASK=" &
+               to_hstring(f_active);
+
+        report "TASK73B_FIRST_LDAC=" &
+               to_hstring(f_ldac);
+
+        -- Check the original data and SPI results
+        -- immediately, before allowing LDAC to finish.
+
+        assert f_data_applied = x"00FFFFFF" and
+               f_wire_count(0) = 8 and
+               f_wire_count(1) = 8 and
+               f_wire_count(2) = 8 and
+               f_wire_count(3) = 0
+            report "Initial sample or SPI accounting mismatch"
+            severity failure;
+
+        -- The LDAC low period is ten clock cycles.
+        -- Allow a bounded 32-cycle completion window.
+
+        for cycle in 1 to 32 loop
+
+            exit when f_active = x"00FFFFFF" and
+                      f_ldac(2 downto 0) = "111" and
+                      f_sched_busy(2 downto 0) = "000";
+
+            step;
+
+            assert f_data_applied = x"00FFFFFF" and
+                   f_wire_count(0) = 8 and
+                   f_wire_count(1) = 8 and
+                   f_wire_count(2) = 8 and
+                   f_wire_count(3) = 0 and
+                   f_active(31 downto 24) = x"00" and
+                   arvalid = '1' and
+                   araddr = x"4001F000"
+                report "Unexpected operation during LDAC completion"
+                severity failure;
+
+        end loop;
+
+        report "TASK73B_SETTLED_ACTIVE_MASK=" &
+               to_hstring(f_active);
+
+        report "TASK73B_SETTLED_LDAC=" &
+               to_hstring(f_ldac);
+
+        assert f_ldac(2 downto 0) = "111" and
+               f_sched_busy(2 downto 0) = "000"
+            report "Initial LDAC completion timeout"
+            severity failure;
+
+        -- Original TASK73 assertion remains unchanged.
+
+        assert f_data_applied = x"00FFFFFF" and
+               f_active = x"00FFFFFF" and
+               f_wire_count(0) = 8 and
+               f_wire_count(1) = 8 and
+               f_wire_count(2) = 8 and
+               f_wire_count(3) = 0
+            report "Independent DAC bank start failed"
+            severity failure;
+
+        report "THREE_DACS_START_WITH_FOURTH_DAC_STALLED_PASS";
+        report "NO_CROSS_BANK_START_BLOCKING_PASS";
+
+        -- Test 2:
+        -- Stop DAC 1 and release the pending DDR
+        -- sample for DAC 4.
+
+        assert stop_ready(7 downto 0) = x"FF"
+            severity failure;
+
+        stop_request <= x"000000FF";
+
+        step;
+
+        stop_request <= x"00000000";
+
+        assert stop_busy(7 downto 0) = x"FF"
+            severity failure;
+
+        accept_ar;
+        send_beat(0,1,"00");
+        await_release(31);
+
+        for cycle in 1 to 10000 loop
+
+            step;
+
+            assert f_active(23 downto 8) = x"FFFF"
+                report "Unrelated DAC channels stopped"
+                severity failure;
+
+            exit when f_data_applied = x"FFFFFFFF" and
+                      f_stop_seen(7 downto 0) = x"FF";
+
+        end loop;
+
+        report "TASK73B_DAC4_APPLIED_MASK=" &
+               to_hstring(f_data_applied);
+
+        report "TASK73B_DAC4_INITIAL_ACTIVE_MASK=" &
+               to_hstring(f_active);
+
+        -- All sample and stop events must already
+        -- have occurred before the completion wait.
+
+        assert f_data_applied = x"FFFFFFFF" and
+               f_stop_seen = x"000000FF" and
+               f_zero_applied = x"000000FF"
+            report "Parallel start/stop event mismatch"
+            severity failure;
+
+        -- DAC4's final LDAC pulse may still be low.
+
+        for cycle in 1 to 32 loop
+
+            exit when f_active = x"FFFFFF00" and
+                      f_ldac(3) = '1' and
+                      f_sched_busy(3) = '0';
+
+            step;
+
+            assert f_data_applied = x"FFFFFFFF" and
+                   f_stop_seen = x"000000FF" and
+                   f_zero_applied = x"000000FF" and
+                   f_active(23 downto 8) = x"FFFF" and
+                   f_active(7 downto 0) = x"00" and
+                   f_wire_count(0) = 16 and
+                   f_wire_count(1) = 8 and
+                   f_wire_count(2) = 8 and
+                   f_wire_count(3) = 8
+                report "Unexpected activity during DAC4 LDAC completion"
+                severity failure;
+
+        end loop;
+
+        report "TASK73B_DAC4_SETTLED_ACTIVE_MASK=" &
+               to_hstring(f_active);
+
+        assert f_ldac(3) = '1' and
+               f_sched_busy(3) = '0'
+            report "DAC4 LDAC completion timeout"
+            severity failure;
+
+        -- Original TASK73 assertion remains unchanged.
+
+        assert f_data_applied = x"FFFFFFFF" and
+               f_stop_seen = x"000000FF" and
+               f_zero_applied = x"000000FF" and
+               f_active = x"FFFFFF00" and
+               f_overlap = '1'
+            report "Independent bank stop/start failed"
+            severity failure;
+
+        assert f_wire_count(0) = 16 and
+               f_wire_count(1) = 8 and
+               f_wire_count(2) = 8 and
+               f_wire_count(3) = 8
+            severity failure;
+
+        report "DAC4_START_DURING_DAC1_STOP_PASS";
+        report "UNRELATED_DAC_ACTIVE_STATE_PRESERVED_PASS";
+        report "ALL_32_UNIQUE_SAMPLES_APPLIED_PASS";
+
+        assert ar_count = 32 and
+               r_count = 32 and
+               pop_handshakes = 32 and
+               response_handshakes = 32 and
+               f_take_seen = x"FFFFFFFF"
+            report "Sample transfer accounting mismatch"
+            severity failure;
+
+        report "ALL_32_DDR_TRANSACTIONS_ACCOUNTED_PASS";
+
+        -- Test 3:
+        -- Stop the remaining 24 channels together.
+
+        assert stop_ready(31 downto 8) = x"FFFFFF"
+            severity failure;
+
+        stop_request <= x"FFFFFF00";
+
+        step;
+
+        stop_request <= x"00000000";
+
+        for cycle in 1 to 10000 loop
+
+            step;
+
+            exit when f_stop_seen = x"FFFFFFFF" and
+                      f_sched_busy = "0000";
+
+        end loop;
+
+        assert f_stop_seen = x"FFFFFFFF" and
+               f_zero_applied = x"FFFFFFFF" and
+               f_active = x"00000000"
+            report "All-channel coordinated stop failed"
+            severity failure;
+
+        report "ALL_32_COORDINATED_STOP_COMPLETIONS_PASS";
+
+        -- Final stability and transaction accounting.
+
+        for cycle in 1 to 200 loop
+
+            step;
+
+            assert stop_busy = x"00000000" and
+                   stop_done = x"00000000" and
+                   f_active = x"00000000" and
+                   f_sched_busy = "0000" and
+                   f_spi_busy = "0000" and
+                   f_ldac = "1111" and
+                   f_sync = "1111" and
+                   f_wire_count(0) = 16 and
+                   f_wire_count(1) = 16 and
+                   f_wire_count(2) = 16 and
+                   f_wire_count(3) = 16
+                report "Unexpected post-stop activity"
+                severity failure;
+
+        end loop;
+
+        for bank in 0 to 3 loop
+
+            assert f_wire_count(bank) = 16 and
+                   f_ldac_count(bank) = 2
+                report "Per-DAC SPI or LDAC accounting mismatch"
+                severity failure;
+
+            report "TASK73_BANK_" &
+                   integer'image(bank) &
+                   "_SPI_FRAMES=" &
+                   integer'image(f_wire_count(bank));
+
+        end loop;
+
+        assert ar_count = 32 and
+               r_count = 32 and
+               pop_handshakes = 32 and
+               response_handshakes = 32 and
+               f_take_seen = x"FFFFFFFF" and
+               f_data_applied = x"FFFFFFFF" and
+               f_zero_applied = x"FFFFFFFF" and
+               f_stop_seen = x"FFFFFFFF"
+            severity failure;
+
+        assert empty_flags = x"FFFFFFFF" and
+               levels = (levels'range => '0') and
+               sample_valid = x"00000000" and
+               enabled = x"00000000" and
+               fetch_admit = x"00000000" and
+               stop_pending = x"00000000" and
+               stop_busy = x"00000000" and
+               dac_safe = x"FFFFFFFF" and
+               f_bank_idle = x"FFFFFFFF" and
+               f_valid = x"00000000" and
+               owner_valid = '0' and
+               reader_busy = '0' and
+               arvalid = '0' and
+               sample_error = "0000" and
+               protocol_error = '0' and
+               unpacker_error = '0'
+            report "Final four-DAC state not safe"
+            severity failure;
+
+        report "ALL_FOUR_SPI_STREAMS_EXACT_PASS";
+        report "ALL_FOUR_LDAC_BATCHES_ACCOUNTED_PASS";
+        report "NO_UNINTENDED_RESTART_PASS";
+        report "ALL_32_CHANNELS_FINAL_QUIESCENCE_PASS";
+
+        report "TASK73_AXI_REQUESTS=" &
+               integer'image(ar_count);
+
+        report "TASK73_AXI_RESPONSE_BEATS=" &
+               integer'image(r_count);
+
+        report "TASK73_FIFO_POPS=" &
+               integer'image(pop_handshakes);
+
+        report "TASK73_FIFO_RESPONSES=" &
+               integer'image(response_handshakes);
+
+        report "TASK73_TOTAL_SPI_FRAMES=" &
+               integer'image(
+                   f_wire_count(0)+f_wire_count(1)+
+                   f_wire_count(2)+f_wire_count(3)
+               );
+
+        report "TASK73_TOTAL_LDAC_PULSES=" &
+               integer'image(
+                   f_ldac_count(0)+f_ldac_count(1)+
+                   f_ldac_count(2)+f_ldac_count(3)
+               );
+
+        report "TASK73_DDR_APPLIED_SAMPLES=32";
+        report "TASK73_ZERO_UPDATES=32";
+        report "TASK73_STOP_COMPLETIONS=32";
+
+        report "DAC_FOUR_CORE_INTEGRATION_TEST_PASS";
+
+        std.env.stop;
+        wait;
+
+    end process;
+
+    watchdog : process
+    begin
+
+        wait for 200 us;
+
+        assert false
+            report "Integrated safe stop watchdog timeout"
+            severity failure;
+
+        wait;
+
+    end process;
+
+end architecture;
