@@ -100,7 +100,19 @@ entity dac8568_playback_core_phase2 is
         frame_address : out std_logic_vector(3 downto 0);
         frame_feature : out std_logic_vector(3 downto 0);
         frame_data : out std_logic_vector(15 downto 0);
-        frame_word : out std_logic_vector(31 downto 0)
+        frame_word : out std_logic_vector(31 downto 0);
+
+        sample_accepted_o : out std_logic_vector(7 downto 0)
+            := (others => '0');
+
+        sample_applied_o : out std_logic_vector(7 downto 0)
+            := (others => '0');
+
+        sample_admit_i : in std_logic_vector(7 downto 0)
+            := (others => '1');
+
+        sample_retire_i : in std_logic_vector(7 downto 0)
+            := (others => '0')
     );
 
 end entity;
@@ -244,7 +256,12 @@ begin
             FETCH_WANT_O => want,
 
             QUIESCE_REQ_I => quiesce,
-            DAC_IDLE_O => scheduler_idle_mask
+            DAC_IDLE_O => scheduler_idle_mask,
+
+            SAMPLE_ACCEPTED_O => sample_accepted_o,
+            SAMPLE_APPLIED_O => sample_applied_o,
+            SAMPLE_ADMIT_I => sample_admit_i,
+            SAMPLE_RETIRE_I => sample_retire_i
 
         );
 

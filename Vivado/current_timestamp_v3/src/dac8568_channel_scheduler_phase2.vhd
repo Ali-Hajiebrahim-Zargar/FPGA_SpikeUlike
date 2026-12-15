@@ -94,7 +94,28 @@ entity dac8568_channel_scheduler_phase2 is
         QUIESCE_REQ_I : in std_logic_vector(7 downto 0)
             := (others => '0');
 
-        DAC_IDLE_O : out std_logic_vector(7 downto 0)
+        DAC_IDLE_O : out std_logic_vector(7 downto 0);
+
+        -- Synchronous event enables.
+        -- Sample on the rising edge of CLK_I.
+        -- Stop-to-zero frames are excluded.
+
+        SAMPLE_ACCEPTED_O : out std_logic_vector(7 downto 0)
+            := (others => '0');
+
+        SAMPLE_APPLIED_O : out std_logic_vector(7 downto 0)
+            := (others => '0');
+
+        -- DDR admission only.
+        -- The default preserves the previous behavior.
+        SAMPLE_ADMIT_I : in std_logic_vector(7 downto 0)
+            := (others => '1');
+
+        -- Natural DDR completion only.
+        -- Driven by the progress FINISHED_PULSE output.
+        -- Unlike STOP, retirement does not write zero.
+        SAMPLE_RETIRE_I : in std_logic_vector(7 downto 0)
+            := (others => '0')
     );
 end entity dac8568_channel_scheduler_phase2;
 
@@ -158,6 +179,7 @@ architecture rtl of dac8568_channel_scheduler_phase2 is
     signal overrun_r      : std_logic := '0';
 
     signal available_s : std_logic_vector(7 downto 0);
+    signal admit_s : std_logic_vector(7 downto 0);
     signal batch_fetch_s : std_logic_vector(7 downto 0);
 
     signal quiesce_seen_r : std_logic_vector(7 downto 0)
@@ -186,7 +208,43 @@ architecture rtl of dac8568_channel_scheduler_phase2 is
 
 begin
 
-    MEM_RD_EN_O <= mem_rd_en_r;
+    -- Final handshake guard.
+    -- Do not let the selector consume a forbidden sample.
+
+    MEM_RD_EN_O <=
+        mem_rd_en_r and admit_s(current_channel_r);
+
+    -- The selector commits the request on this edge.
+    -- A later stop must drain the committed sample.
+
+    accepted_events : for ch in 0 to 7 generate
+    begin
+
+        SAMPLE_ACCEPTED_O(ch) <= '1'
+            when RESETN_I = '1' and
+                 state_r = ST_ACCEPT_MEMORY_READ and
+                 mem_rd_en_r = '1' and
+                 admit_s(ch) = '1' and
+                 MEM_REQ_READY_I = '1' and
+                 batch_kind_r /= BATCH_ZERO and
+                 current_channel_r = ch
+            else '0';
+
+    end generate;
+
+    -- The same rising edge that consumes this enable
+    -- drives LDAC_N low in ST_WAIT_SPI_IDLE.
+    --
+    -- batch_mask_r contains the surviving data channels.
+    -- Cancelled unaccepted channels have been removed.
+    -- A real waveform sample with code 0 is still data.
+
+    SAMPLE_APPLIED_O <= batch_mask_r
+        when RESETN_I = '1' and
+             state_r = ST_WAIT_SPI_IDLE and
+             SPI_BUSY_I = '0' and
+             batch_kind_r /= BATCH_ZERO
+        else (others => '0');
 
     MEM_RSP_READY_O <= '1'
         when RESETN_I = '1' and
@@ -196,7 +254,13 @@ begin
     -- BRAM channels are always eligible for a read.
     -- DDR channels require a staged sample.
 
-    available_s <= not DDR_MODE_I or DDR_SAMPLE_VALID_I;
+    -- BRAM operation is independent of DDR admission.
+
+    admit_s <= not DDR_MODE_I or SAMPLE_ADMIT_I;
+
+    available_s <=
+        (not DDR_MODE_I or DDR_SAMPLE_VALID_I) and
+        admit_s;
 
     batch_fetch_s <= batch_mask_r
         when batch_kind_r /= BATCH_ZERO
@@ -461,6 +525,37 @@ begin
                     end loop;
                 end if;
 
+                -- Natural completion follows the final applied LDAC
+                -- event. Retire only the completed DDR channel.
+                --
+                -- Do not modify batch_mask or service_mask:
+                -- the current LDAC pulse must complete normally.
+                --
+                -- Do not create a zero_pending event.
+                -- Existing explicit stop requests remain valid.
+
+                for index_value in 0 to 7 loop
+
+                    if SAMPLE_RETIRE_I(index_value) = '1' and
+                       DDR_MODE_I(index_value) = '1' then
+
+                        v_valid_mask(index_value) := '0';
+                        v_armed_mask(index_value) := '0';
+                        v_active_mask(index_value) := '0';
+
+                        v_due_pending(index_value) := '0';
+                        v_start_pending(index_value) := '0';
+
+                        v_sample_timer(index_value) :=
+                            (others => '0');
+
+                        v_read_pointer(index_value) :=
+                            (others => '0');
+
+                    end if;
+
+                end loop;
+
                 -- Independent channel timing. The timer is reloaded when an
                 -- update becomes due, so long SPI service times do not cause
                 -- cumulative phase drift. A second expiry while already
@@ -584,7 +679,9 @@ begin
 
                     when ST_ACCEPT_MEMORY_READ =>
 
-                        if MEM_REQ_READY_I = '1' then
+                        if MEM_REQ_READY_I = '1' and
+                           mem_rd_en_r = '1' and
+                           admit_s(v_current_channel) = '1' then
 
                             -- A real accepted request must drain.
 

@@ -59,7 +59,19 @@ entity dac8568_playback_32ch_phase2 is
         frame_address : out std_logic_vector(15 downto 0);
         frame_feature : out std_logic_vector(15 downto 0);
         frame_data : out std_logic_vector(63 downto 0);
-        frame_word : out std_logic_vector(127 downto 0)
+        frame_word : out std_logic_vector(127 downto 0);
+
+        sample_accepted_o : out std_logic_vector(31 downto 0)
+            := (others => '0');
+
+        sample_applied_o : out std_logic_vector(31 downto 0)
+            := (others => '0');
+
+        sample_admit_i : in std_logic_vector(31 downto 0)
+            := (others => '1');
+
+        sample_retire_i : in std_logic_vector(31 downto 0)
+            := (others => '0')
     );
 
 end entity;
@@ -148,7 +160,19 @@ begin
                 frame_address => frame_address(4*b+3 downto 4*b),
                 frame_feature => frame_feature(4*b+3 downto 4*b),
                 frame_data => frame_data(16*b+15 downto 16*b),
-                frame_word => frame_word(32*b+31 downto 32*b)
+                frame_word => frame_word(32*b+31 downto 32*b),
+
+                sample_accepted_o =>
+                    sample_accepted_o(8*b+7 downto 8*b),
+
+                sample_applied_o =>
+                    sample_applied_o(8*b+7 downto 8*b),
+
+                sample_admit_i =>
+                    sample_admit_i(8*b+7 downto 8*b),
+
+                sample_retire_i =>
+                    sample_retire_i(8*b+7 downto 8*b)
             );
 
     end generate;
