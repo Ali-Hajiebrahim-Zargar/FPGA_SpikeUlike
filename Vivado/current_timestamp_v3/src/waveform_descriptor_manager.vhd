@@ -93,7 +93,19 @@ entity waveform_descriptor_manager is
 
         -- Sticky unexpected completion indication.
 
-        PROTOCOL_ERROR_O : out std_logic
+        PROTOCOL_ERROR_O : out std_logic;
+
+        -- Safe stop requests, one bit per global channel.
+        STOP_MASK_I : in std_logic_vector(31 downto 0)
+            := (others => '0');
+
+        -- Admission for new bursts only.
+        -- Existing ownership remains valid until completion.
+        FETCH_ADMIT_O : out std_logic_vector(31 downto 0)
+            := (others => '0');
+
+        STOP_PENDING_O : out std_logic_vector(31 downto 0)
+            := (others => '0')
 
     );
 
@@ -141,6 +153,10 @@ architecture rtl of waveform_descriptor_manager is
 
     signal load_ch : natural range 0 to 31;
 
+    signal stop_pending_r :
+        std_logic_vector(31 downto 0) :=
+        (others => '0');
+
     signal load_ready : std_logic;
 
 begin
@@ -155,6 +171,8 @@ begin
     load_ready <= '1'
         when RST_I = '0' and
              enabled_r(load_ch) = '0' and
+             STOP_MASK_I(load_ch) = '0' and
+             stop_pending_r(load_ch) = '0' and
              REUSE_SAFE_I(load_ch) = '1' and
              not (
                  OWNER_VALID_I = '1' and
@@ -170,6 +188,13 @@ begin
     COMP_READY_O <= not RST_I;
 
     DESC_ENABLE_O <= enabled_r;
+
+    FETCH_ADMIT_O <=
+        enabled_r and not (STOP_MASK_I or stop_pending_r)
+        when RST_I = '0'
+        else (others => '0');
+
+    STOP_PENDING_O <= stop_pending_r;
 
     FETCH_FINISHED_O <= finished_r;
 
@@ -228,6 +253,7 @@ begin
                     (others => (others => '0'));
 
                 enabled_r <= (others => '0');
+                stop_pending_r <= (others => '0');
 
                 finished_r <= (others => '0');
 
@@ -383,6 +409,38 @@ begin
                     end if;
 
                 end if;
+
+                -- Safe-stop processing.
+                --
+                -- FETCH_ADMIT blocks new arbitration immediately.
+                -- If ownership is still active, retain descriptor
+                -- validity and allow normal completion accounting.
+                -- Release the descriptor only after ownership ends.
+
+                for stop_ch in 0 to 31 loop
+
+                    if STOP_MASK_I(stop_ch) = '1' or
+                       stop_pending_r(stop_ch) = '1' then
+
+                        if OWNER_VALID_I = '1' and
+                           OWNER_CHANNEL_I =
+                               std_logic_vector(
+                                   to_unsigned(stop_ch,5)
+                               ) then
+
+                            stop_pending_r(stop_ch) <= '1';
+
+                        else
+
+                            enabled_r(stop_ch) <= '0';
+                            finished_r(stop_ch) <= '0';
+                            stop_pending_r(stop_ch) <= '0';
+
+                        end if;
+
+                    end if;
+
+                end loop;
 
             end if;
 

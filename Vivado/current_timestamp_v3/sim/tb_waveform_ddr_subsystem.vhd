@@ -11,6 +11,65 @@ end entity;
 
 architecture sim of tb_waveform_ddr_subsystem is
 
+
+    -- TASK 61: independent expected clear-ready calculation.
+    -- The reference FIFO exposes raw FIFO readiness.
+    -- The production wrapper additionally requires DDR
+    -- descriptor and AXI ownership quiescence.
+
+    function expected_clear_ready_task61(
+        raw_ready : std_logic_vector(3 downto 0);
+        descriptor_enabled : std_logic_vector(31 downto 0);
+        owner_valid : std_logic;
+        owner_channel : std_logic_vector(4 downto 0);
+        clear_channels : std_logic_vector(11 downto 0);
+        clear_valid : std_logic_vector(3 downto 0);
+        reset_active : std_logic
+    ) return std_logic_vector is
+
+        variable result_v : std_logic_vector(3 downto 0)
+            := (others => '0');
+
+        variable global_ch : natural range 0 to 31;
+
+    begin
+
+        -- This is the existing no-clear/no-stop equivalence
+        -- regression. Active clear/stop is tested separately.
+
+        assert clear_valid = "0000"
+            report "Unexpected clear request in legacy regression"
+            severity failure;
+
+        if reset_active = '0' then
+
+            for bank in 0 to 3 loop
+
+                global_ch := bank*8 +
+                    to_integer(unsigned(
+                        clear_channels(3*bank+2 downto 3*bank)
+                    ));
+
+                if descriptor_enabled(global_ch) = '0' and
+                   not (
+                       owner_valid = '1' and
+                       to_integer(unsigned(owner_channel)) =
+                           global_ch
+                   ) then
+
+                    result_v(bank) := raw_ready(bank);
+
+                end if;
+
+            end loop;
+
+        end if;
+
+        return result_v;
+
+    end function;
+
+
     constant SAMPLES_PER_CHANNEL : positive := 257;
 
     constant TOTAL_PRIMARY_SAMPLES : positive := 8224;
@@ -720,7 +779,7 @@ begin
 
                 assert w_pop_ready = pop_ready and
                        w_out_valid = out_valid and
-                       w_clear_ready = ref_clear_ready
+                       w_clear_ready = expected_clear_ready_task61(ref_clear_ready, enabled, owner_valid, owner_channel, (others => '0'), (others => '0'), rst)
 
                     report "Wrapper FIFO handshake mismatch"
                     severity failure;

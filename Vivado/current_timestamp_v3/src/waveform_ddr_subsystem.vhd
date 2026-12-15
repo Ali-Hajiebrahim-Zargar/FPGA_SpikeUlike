@@ -97,7 +97,17 @@ entity waveform_ddr_subsystem is
         READER_BUSY_O : out std_logic;
 
         PROTOCOL_ERROR_O : out std_logic;
-        UNPACKER_ERROR_O : out std_logic
+        UNPACKER_ERROR_O : out std_logic;
+
+        -- Safe stop controls.
+        STOP_MASK_I : in std_logic_vector(31 downto 0)
+            := (others => '0');
+
+        FETCH_ADMIT_O : out std_logic_vector(31 downto 0)
+            := (others => '0');
+
+        STOP_PENDING_O : out std_logic_vector(31 downto 0)
+            := (others => '0')
 
     );
 
@@ -178,6 +188,9 @@ architecture rtl of waveform_ddr_subsystem is
         "xilinx.com:interface:aximm:1.0 M_AXI RREADY";
 
 
+    signal fetch_admit :
+        std_logic_vector(31 downto 0);
+
     signal enabled :
         std_logic_vector(31 downto 0);
 
@@ -247,9 +260,40 @@ architecture rtl of waveform_ddr_subsystem is
     signal push_valid : std_logic;
     signal push_ready : std_logic;
 
+    -- Internal FIFO lifecycle status.
+    -- No additional memory and no public port changes.
+
+    signal stop_pending_s :
+        std_logic_vector(31 downto 0);
+
+    signal empty_s :
+        std_logic_vector(31 downto 0);
+
+    signal out_channels_s :
+        std_logic_vector(11 downto 0);
+
+    signal out_valid_s :
+        std_logic_vector(3 downto 0);
+
+    signal quiescent_s :
+        std_logic_vector(31 downto 0);
+
+    signal reuse_safe_s :
+        std_logic_vector(31 downto 0);
+
+    signal clear_gate_s :
+        std_logic_vector(3 downto 0);
+
+    signal clear_valid_s :
+        std_logic_vector(3 downto 0);
+
+    signal clear_ready_s :
+        std_logic_vector(3 downto 0);
+
 begin
 
     DESC_ENABLE_O <= enabled;
+    FETCH_ADMIT_O <= fetch_admit;
     DESC_ADDR_O <= addresses;
     DESC_REMAIN_O <= remaining;
 
@@ -257,6 +301,92 @@ begin
 
     OWNER_VALID_O <= owner_valid;
     OWNER_CHANNEL_O <= owner_channel;
+
+    STOP_PENDING_O <= stop_pending_s;
+    EMPTY_O <= empty_s;
+
+    OUT_CHANNELS_O <= out_channels_s;
+    OUT_VALID_O <= out_valid_s;
+
+    -- DDR-side quiescence is independent of FIFO occupancy.
+    -- An owned descriptor remains protected through completion.
+
+    channel_safety : for ch in 0 to 31 generate
+
+        constant C_BANK : natural := ch / 8;
+
+        constant C_LOCAL :
+            std_logic_vector(2 downto 0) :=
+            std_logic_vector(to_unsigned(ch mod 8,3));
+
+        constant C_GLOBAL :
+            std_logic_vector(4 downto 0) :=
+            std_logic_vector(to_unsigned(ch,5));
+
+    begin
+
+        quiescent_s(ch) <= '1'
+            when RST_I = '0' and
+                 enabled(ch) = '0' and
+                 stop_pending_s(ch) = '0' and
+                 not (
+                     owner_valid = '1' and
+                     owner_channel = C_GLOBAL
+                 )
+            else '0';
+
+        -- Reuse requires both an empty logical FIFO and
+        -- absence of a registered response for this channel.
+        --
+        -- A clear request takes priority over publication.
+        -- External DAC/allocator permission remains mandatory.
+
+        reuse_safe_s(ch) <= '1'
+            when quiescent_s(ch) = '1' and
+                 REUSE_SAFE_I(ch) = '1' and
+                 empty_s(ch) = '1' and
+                 not (
+                     out_valid_s(C_BANK) = '1' and
+                     out_channels_s(
+                         3*C_BANK+2 downto 3*C_BANK
+                     ) = C_LOCAL
+                 ) and
+                 not (
+                     CLEAR_VALID_I(C_BANK) = '1' and
+                     CLEAR_CHANNELS_I(
+                         3*C_BANK+2 downto 3*C_BANK
+                     ) = C_LOCAL
+                 )
+            else '0';
+
+    end generate;
+
+    -- Forward clear only when the selected descriptor is
+    -- quiescent. The bank independently protects pending
+    -- output responses and blocks same-channel push/pop.
+    --
+    -- The caller must hold clear valid/channel stable
+    -- until the external clear handshake completes.
+
+    bank_safety : for b in 0 to 3 generate
+
+    begin
+
+        clear_gate_s(b) <= quiescent_s(
+            8*b + to_integer(
+                unsigned(
+                    CLEAR_CHANNELS_I(3*b+2 downto 3*b)
+                )
+            )
+        ) when RST_I = '0' else '0';
+
+        clear_valid_s(b) <=
+            CLEAR_VALID_I(b) and clear_gate_s(b);
+
+        CLEAR_READY_O(b) <=
+            clear_ready_s(b) and clear_gate_s(b);
+
+    end generate;
 
     manager : entity work.waveform_descriptor_manager
 
@@ -274,7 +404,7 @@ begin
             LOAD_DONE_O => LOAD_DONE_O,
             LOAD_ERROR_O => LOAD_ERROR_O,
 
-            REUSE_SAFE_I => REUSE_SAFE_I,
+            REUSE_SAFE_I => reuse_safe_s,
 
             OWNER_VALID_I => owner_valid,
             OWNER_CHANNEL_I => owner_channel,
@@ -296,7 +426,11 @@ begin
             FETCH_FINISHED_O => FETCH_FINISHED_O,
             CHANNEL_ERROR_O => CHANNEL_ERROR_O,
 
-            PROTOCOL_ERROR_O => PROTOCOL_ERROR_O
+            PROTOCOL_ERROR_O => PROTOCOL_ERROR_O,
+
+            STOP_MASK_I => STOP_MASK_I,
+            FETCH_ADMIT_O => fetch_admit,
+            STOP_PENDING_O => stop_pending_s
 
         );
 
@@ -311,7 +445,9 @@ begin
             CLK_I => CLK_I,
             RST_I => RST_I,
 
-            DESC_ENABLE_I => enabled,
+            -- Restrict new arbitration without invalidating
+            -- the descriptor that owns an outstanding burst.
+            DESC_ENABLE_I => fetch_admit,
             DESC_ADDR_I => addresses,
             DESC_REMAIN_I => remaining,
             LEVELS_I => levels,
@@ -434,17 +570,17 @@ begin
             POP_VALID_I => POP_VALID_I,
             POP_READY_O => POP_READY_O,
 
-            OUT_CHANNELS_O => OUT_CHANNELS_O,
+            OUT_CHANNELS_O => out_channels_s,
             OUT_DATA_O => OUT_DATA_O,
-            OUT_VALID_O => OUT_VALID_O,
+            OUT_VALID_O => out_valid_s,
             OUT_READY_I => OUT_READY_I,
 
             CLEAR_CHANNELS_I => CLEAR_CHANNELS_I,
-            CLEAR_VALID_I => CLEAR_VALID_I,
-            CLEAR_READY_O => CLEAR_READY_O,
+            CLEAR_VALID_I => clear_valid_s,
+            CLEAR_READY_O => clear_ready_s,
 
             LEVELS_O => levels,
-            EMPTY_O => EMPTY_O,
+            EMPTY_O => empty_s,
             FULL_O => FULL_O
 
         );
