@@ -105,6 +105,78 @@ end entity;
 
 
 architecture rtl of waveform_ddr_subsystem is
+    -- Vivado IP Integrator interface metadata.
+    -- No functional RTL changes.
+
+    attribute X_INTERFACE_INFO : string;
+    attribute X_INTERFACE_PARAMETER : string;
+
+    attribute X_INTERFACE_INFO of CLK_I : signal is
+        "xilinx.com:signal:clock:1.0 CLK_I CLK";
+
+    attribute X_INTERFACE_PARAMETER of CLK_I : signal is
+        "XIL_INTERFACENAME CLK_I, ASSOCIATED_BUSIF M_AXI, ASSOCIATED_RESET RST_I, FREQ_HZ 100000000";
+
+    attribute X_INTERFACE_INFO of RST_I : signal is
+        "xilinx.com:signal:reset:1.0 RST_I RST";
+
+    attribute X_INTERFACE_PARAMETER of RST_I : signal is
+        "XIL_INTERFACENAME RST_I, POLARITY ACTIVE_HIGH";
+
+    attribute X_INTERFACE_PARAMETER of M_AXI_ARADDR : signal is
+        "XIL_INTERFACENAME M_AXI, PROTOCOL AXI4, READ_WRITE_MODE READ_ONLY, ADDR_WIDTH 32, DATA_WIDTH 128, ID_WIDTH 1, FREQ_HZ 100000000, MAX_BURST_LENGTH 16, NUM_READ_OUTSTANDING 1, HAS_BURST 1, HAS_LOCK 1, HAS_CACHE 1, HAS_PROT 1, HAS_QOS 1, HAS_REGION 0, HAS_RRESP 1";
+
+    attribute X_INTERFACE_INFO of M_AXI_ARID : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI ARID";
+
+    attribute X_INTERFACE_INFO of M_AXI_ARADDR : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI ARADDR";
+
+    attribute X_INTERFACE_INFO of M_AXI_ARLEN : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI ARLEN";
+
+    attribute X_INTERFACE_INFO of M_AXI_ARSIZE : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI ARSIZE";
+
+    attribute X_INTERFACE_INFO of M_AXI_ARBURST : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI ARBURST";
+
+    attribute X_INTERFACE_INFO of M_AXI_ARLOCK : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI ARLOCK";
+
+    attribute X_INTERFACE_INFO of M_AXI_ARCACHE : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI ARCACHE";
+
+    attribute X_INTERFACE_INFO of M_AXI_ARPROT : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI ARPROT";
+
+    attribute X_INTERFACE_INFO of M_AXI_ARQOS : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI ARQOS";
+
+    attribute X_INTERFACE_INFO of M_AXI_ARVALID : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI ARVALID";
+
+    attribute X_INTERFACE_INFO of M_AXI_ARREADY : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI ARREADY";
+
+    attribute X_INTERFACE_INFO of M_AXI_RID : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI RID";
+
+    attribute X_INTERFACE_INFO of M_AXI_RDATA : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI RDATA";
+
+    attribute X_INTERFACE_INFO of M_AXI_RRESP : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI RRESP";
+
+    attribute X_INTERFACE_INFO of M_AXI_RLAST : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI RLAST";
+
+    attribute X_INTERFACE_INFO of M_AXI_RVALID : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI RVALID";
+
+    attribute X_INTERFACE_INFO of M_AXI_RREADY : signal is
+        "xilinx.com:interface:aximm:1.0 M_AXI RREADY";
+
 
     signal enabled :
         std_logic_vector(31 downto 0);

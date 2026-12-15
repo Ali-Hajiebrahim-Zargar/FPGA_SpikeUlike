@@ -187,6 +187,7 @@ axis_dac8568_waveform_driver\
 axis_dac8568_waveform_driver\
 axis_dac8568_waveform_driver\
 AXIS_HPU_CONTROL_BRIDGE\
+    waveform_ddr_subsystem\
 AXIS_HPU_TELEMETRY_ADAPTER\
 "
 
@@ -611,7 +612,7 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   set cmd_smartconnect_data [ create_bd_cell -type ip -vlnv xilinx.com:ip:smartconnect:1.0 cmd_smartconnect_data ]
   set_property -dict [list \
     CONFIG.NUM_MI {1} \
-    CONFIG.NUM_SI {2} \
+    CONFIG.NUM_SI {3} \
   ] $cmd_smartconnect_data
 
 
@@ -879,6 +880,37 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
     CONFIG.CONST_WIDTH {32} \
   ] $hpu_axis_zero_32
 
+
+  # Phase 2: PS DDR waveform reader.
+  # Playback remains disabled until its control path is integrated.
+  if {![can_resolve_reference waveform_ddr_subsystem]} {
+    error "Cannot resolve waveform_ddr_subsystem"
+  }
+
+  set waveform_ddr_subsystem_0 [create_bd_cell \
+    -type module \
+    -reference waveform_ddr_subsystem \
+    waveform_ddr_subsystem_0]
+
+  set wf_reset_inv [create_bd_cell \
+    -type ip \
+    -vlnv xilinx.com:ip:util_vector_logic:2.0 \
+    wf_reset_inv]
+
+  set_property -dict [list \
+    CONFIG.C_OPERATION {not} \
+    CONFIG.C_SIZE {1}] $wf_reset_inv
+
+  foreach width {1 4 5 12 32} {
+    set wf_zero [create_bd_cell \
+      -type ip \
+      -vlnv xilinx.com:ip:xlconstant:1.1 \
+      wf_zero_${width}]
+
+    set_property -dict [list \
+      CONFIG.CONST_WIDTH $width \
+      CONFIG.CONST_VAL 0] $wf_zero
+  }
 
   # Create interface connections
   connect_bd_intf_net -intf_net C0_SYS_CLK_1 [get_bd_intf_ports C0_SYS_CLK] [get_bd_intf_pins ddr4/C0_SYS_CLK]
@@ -1384,6 +1416,50 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
     [get_bd_pins ad7266_adc4_driver/DROPPED_COUNT_O] \
     [get_bd_pins hpu_control_bridge_0/ADC4_DROPPED_I]
 
+  # Phase 2 waveform DDR interface.
+  connect_bd_intf_net \
+    [get_bd_intf_pins waveform_ddr_subsystem_0/M_AXI] \
+    [get_bd_intf_pins cmd_smartconnect_data/S02_AXI]
+
+  # Use the same clock and reset domain as HPC0 and data DMA.
+  set wf_clk_net [get_bd_nets \
+    -of_objects [get_bd_pins cmd_smartconnect_data/aclk]]
+
+  set wf_resetn_net [get_bd_nets \
+    -of_objects [get_bd_pins cmd_smartconnect_data/aresetn]]
+
+  if {[llength $wf_clk_net] != 1 ||
+      [llength $wf_resetn_net] != 1} {
+    error "Invalid shared HPC0 clock/reset domain"
+  }
+
+  connect_bd_net -net $wf_clk_net \
+    [get_bd_pins waveform_ddr_subsystem_0/CLK_I]
+
+  connect_bd_net -net $wf_resetn_net \
+    [get_bd_pins wf_reset_inv/Op1]
+
+  connect_bd_net \
+    [get_bd_pins wf_reset_inv/Res] \
+    [get_bd_pins waveform_ddr_subsystem_0/RST_I]
+
+  # Temporary safe disable: no waveform descriptor or pop request.
+  foreach {width pins} {
+    1  {LOAD_VALID_I}
+    4  {POP_VALID_I OUT_READY_I CLEAR_VALID_I}
+    5  {LOAD_CHANNEL_I}
+    12 {POP_CHANNELS_I CLEAR_CHANNELS_I}
+    32 {LOAD_ADDR_I LOAD_SAMPLES_I REUSE_SAFE_I}
+  } {
+    set sinks {}
+    foreach pin $pins {
+      lappend sinks \
+        [get_bd_pins waveform_ddr_subsystem_0/$pin]
+    }
+    connect_bd_net \
+      [get_bd_pins wf_zero_${width}/dout] {*}$sinks
+  }
+
   # Create address segments
   assign_bd_address -offset 0x80020000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e/Data] [get_bd_addr_segs axi_dma_cmd/S_AXI_LITE/Reg] -force
   assign_bd_address -offset 0x80040000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e/Data] [get_bd_addr_segs axi_dma_tm/S_AXI_LITE/Reg] -force
@@ -1395,6 +1471,26 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   assign_bd_address -offset 0xC0000000 -range 0x20000000 -target_address_space [get_bd_addr_spaces axi_dma_cmd/Data_MM2S] [get_bd_addr_segs zynq_ultra_ps_e/SAXIGP0/HPC0_QSPI] -force
   assign_bd_address -offset 0x00000000 -range 0x80000000 -target_address_space [get_bd_addr_spaces axi_dma_tm/Data_S2MM] [get_bd_addr_segs zynq_ultra_ps_e/SAXIGP0/HPC0_DDR_LOW] -force
   assign_bd_address -offset 0x00000000 -range 0x00000100 -with_name SEG_hpu_core_reg0 -target_address_space [get_bd_addr_spaces hpu_control_bridge_0/M_AXI] [get_bd_addr_segs hpu_core_0/S_AXI/reg0] -force
+
+  # Phase 2: read-only PS DDR LOW mapping.
+  # Actual reader descriptors are restricted in RTL to
+  # 0x40000000 through 0x5FFFFFFF.
+
+  assign_bd_address \
+    -offset 0x00000000 \
+    -range 0x80000000 \
+    -with_name SEG_WAVEFORM_PS_DDR_LOW \
+    -target_address_space \
+      [get_bd_addr_spaces waveform_ddr_subsystem_0/M_AXI] \
+    [get_bd_addr_segs zynq_ultra_ps_e/SAXIGP0/HPC0_DDR_LOW] \
+    -force
+
+  foreach target {HPC0_DDR_HIGH HPC0_LPS_OCM HPC0_QSPI} {
+    exclude_bd_addr_seg \
+      -target_address_space \
+        [get_bd_addr_spaces waveform_ddr_subsystem_0/M_AXI] \
+      [get_bd_addr_segs zynq_ultra_ps_e/SAXIGP0/$target]
+  }
 
   # Exclude Address Segments
   exclude_bd_addr_seg -target_address_space [get_bd_addr_spaces axi_dma_cmd/Data_MM2S] [get_bd_addr_segs zynq_ultra_ps_e/SAXIGP0/HPC0_DDR_HIGH]

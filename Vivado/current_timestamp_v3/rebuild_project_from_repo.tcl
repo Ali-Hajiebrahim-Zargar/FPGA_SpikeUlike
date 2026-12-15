@@ -129,7 +129,91 @@ foreach name {tb_axis_cmd_packet_router.vhd tb_axis_spike_programmer.vhd tb_axis
     add_files -norecurse -fileset sim_1 [file join $full_root sim $name]
 }
 set_property top tb_axis_cmd_packet_router [get_filesets sim_1]
+# Phase 2 waveform DDR modules require VHDL-2008.
+set_property enable_vhdl_2008 1 [current_project]
+
+foreach xu5_wf_name {
+    waveform_ddr_pkg.vhd
+    waveform_axi_read_engine.vhd
+    waveform_sample_unpacker.vhd
+    waveform_prefetch_bank.vhd
+    waveform_prefetch_32ch.vhd
+    waveform_ddr_controller.vhd
+    waveform_descriptor_manager.vhd
+    waveform_ddr_subsystem.vhd
+} {
+    set xu5_wf_file [get_files -quiet *$xu5_wf_name]
+
+    if {[llength $xu5_wf_file] != 1} {
+        error "Required waveform source missing or ambiguous: $xu5_wf_name"
+    }
+
+    if {$xu5_wf_name eq "waveform_ddr_subsystem.vhd"} {
+        # Module Reference top level must use legacy VHDL.
+        set_property FILE_TYPE VHDL $xu5_wf_file
+    } else {
+        set_property FILE_TYPE {VHDL 2008} $xu5_wf_file
+    }
+}
+
+set xu5_wf_internal_count 0
+set xu5_wf_wrapper_count 0
+
+foreach xu5_wf_name {
+    waveform_ddr_pkg.vhd
+    waveform_axi_read_engine.vhd
+    waveform_sample_unpacker.vhd
+    waveform_prefetch_bank.vhd
+    waveform_prefetch_32ch.vhd
+    waveform_ddr_controller.vhd
+    waveform_descriptor_manager.vhd
+    waveform_ddr_subsystem.vhd
+} {
+    set xu5_wf_file [get_files -quiet *$xu5_wf_name]
+
+    if {[llength $xu5_wf_file] != 1} {
+        error "Unexpected waveform source count: $xu5_wf_name"
+    }
+
+    set xu5_wf_type [get_property FILE_TYPE $xu5_wf_file]
+
+    puts "WAVEFORM_FILE_TYPE=$xu5_wf_name $xu5_wf_type"
+
+    if {$xu5_wf_name eq "waveform_ddr_subsystem.vhd"} {
+
+        if {$xu5_wf_type ne "VHDL"} {
+            error "Incorrect waveform module reference file type"
+        }
+
+        incr xu5_wf_wrapper_count
+
+    } else {
+
+        if {$xu5_wf_type ne "VHDL 2008"} {
+            error "Incorrect internal waveform source file type"
+        }
+
+        incr xu5_wf_internal_count
+    }
+}
+
+if {$xu5_wf_internal_count != 7 ||
+    $xu5_wf_wrapper_count != 1} {
+    error "Unexpected waveform language configuration"
+}
+
+puts "WAVEFORM_VHDL2008_SOURCE_COUNT=7"
+puts "WAVEFORM_WRAPPER_VHDL_COUNT=1"
+puts "WAVEFORM_MIXED_LANGUAGE_CONFIGURATION_PASS"
+
 update_compile_order -fileset sources_1
+
+if {![can_resolve_reference -verbose waveform_ddr_subsystem]} {
+    error "Waveform DDR subsystem module reference unresolved"
+}
+
+puts "WAVEFORM_MODULE_PREFLIGHT_PASS"
+
 update_compile_order -fileset sim_1
 save_bd_design
 puts "XU5_PROJECT_PREPARED: [get_property NAME [current_project]]"
