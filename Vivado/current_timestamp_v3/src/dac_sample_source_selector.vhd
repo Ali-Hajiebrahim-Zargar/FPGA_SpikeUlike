@@ -140,8 +140,7 @@ begin
         DDR_FETCH_WANT_O(ch) <=
             FETCH_WANT_I(ch) and
             source_r(ch) and
-            not QUIESCE_REQ_I(ch) and
-            not mode_fire_s(ch)
+            not QUIESCE_REQ_I(ch)
             when RST_I = '0'
             else '0';
 
