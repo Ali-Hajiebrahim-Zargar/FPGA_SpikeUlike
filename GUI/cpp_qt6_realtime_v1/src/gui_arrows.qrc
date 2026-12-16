@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/gui/arrows">
+    <file alias="up.xpm">arrows/up.xpm</file>
+    <file alias="down.xpm">arrows/down.xpm</file>
+  </qresource>
+</RCC>

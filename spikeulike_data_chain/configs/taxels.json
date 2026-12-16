@@ -1,0 +1,1388 @@
+[
+  {
+    "name": "taxel1",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel2",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel3",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel4",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel5",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel6",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel7",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel8",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel9",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel10",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel11",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel12",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel13",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel14",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel15",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel16",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel17",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel18",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel19",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel20",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel21",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel22",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel23",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel24",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel25",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel26",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel27",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel28",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel29",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel30",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel31",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel32",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel33",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel34",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel35",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel36",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel37",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel38",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel39",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel40",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel41",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel42",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel43",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel44",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel45",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel46",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel47",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel48",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel49",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel50",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel51",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel52",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel53",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel54",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel55",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel56",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel57",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel58",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel59",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel60",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel61",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel62",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel63",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel64",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel65",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  },
+  {
+    "name": "taxel66",
+    "FA": {
+      "disable": true,
+      "gain": 0.01
+    },
+    "SNBL": {
+      "disable": true
+    },
+    "SA": {
+      "disable": true,
+      "gain": 1,
+      "sweep_direction_up": true
+    },
+    "ACE": {
+      "disable": true
+    },
+    "PSEUDO": {
+      "disable": true
+    }
+  }
+]

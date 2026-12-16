@@ -1,6 +1,6 @@
 #pragma once
 // Mercury XU5 / PE1 application wire protocol. Standard C++17, no Qt dependency.
-// Mirrors the Python V4 command formats: V1 TC, V2 Spike extension, V1/V3 TM.
+// Mirrors the Python V4 command formats: V1 TC, V2 Spike extension, V1/V3/V4 TM.
 #include <array>
 #include <cmath>
 #include <cctype>
@@ -39,12 +39,17 @@ inline std::uint32_t be32(const Byte *p) {
     return (std::uint32_t(p[0])<<24)|(std::uint32_t(p[1])<<16)|
            (std::uint32_t(p[2])<<8)|std::uint32_t(p[3]);
 }
-inline std::uint64_t be64(const Byte* p) {
+inline bool telemetryVersion(Byte v){return v==V1||v==V3||v==V4;}
+inline bool sharedTimestampVersion(Byte v){return v==V3||v==V4;}
+inline std::uint64_t be64(const Byte* p){
     return (std::uint64_t(be32(p))<<32)|be32(p+4);
 }
 inline void put32(Bytes& v, std::uint32_t x) {
     v.push_back(Byte((x>>24)&255)); v.push_back(Byte((x>>16)&255));
     v.push_back(Byte((x>>8)&255)); v.push_back(Byte(x&255));
+}
+inline void put64(Bytes& v,std::uint64_t x){
+    put32(v,std::uint32_t(x>>32));put32(v,std::uint32_t(x));
 }
 inline Bytes buildCommand(Byte source, Byte seq, const Bytes& payload) {
     if (!sourceValid(source)) throw std::invalid_argument("Invalid source 0x00..0x09");
@@ -61,40 +66,52 @@ inline Bytes buildCommand(Byte source, Byte seq, const Bytes& payload) {
     out.insert(out.end(),payload.begin(),payload.end());
     return out;
 }
-inline Bytes adcCommand(Byte source, Byte seq, Byte pairMask) {
-    if(source<5 || source>8) throw std::invalid_argument("ADC source must be 5..8");
-    // Pair1 is bit7, Pair2 bit6, ... Pair6 bit2 on the original Python wire protocol.
-    Byte onWire=0;
-    for(int i=0;i<6;++i)if(pairMask&(1u<<i))onWire|=Byte(0x80u>>i);
-    return buildCommand(source,seq,{onWire});
+// Phase 2 AD7266 driver: one conversion for each enabled pair in round-robin
+// order. Each conversion yields two samples, one per channel in that pair.
+inline constexpr std::uint32_t AdcClockHz=100000000, AdcMinPeriod=146, AdcDefaultPeriod=1000;
+inline unsigned adcPairCount(Byte mask){
+    if(mask>0x3f)throw std::invalid_argument("Invalid ADC pair mask");
+    unsigned n=0;for(;mask;mask=Byte(mask>>1))n+=mask&1u;
+    return n;
 }
-inline Bytes adcRatePayload(Byte pairMask,std::uint32_t period) {
-    if(period<146)throw std::invalid_argument("ADC conversion period must be at least 146 PL cycles");
+inline Byte adcWireMask(Byte pairMask){
+    adcPairCount(pairMask);
     Byte wire=0;
     for(int i=0;i<6;++i)if(pairMask&(1u<<i))wire|=Byte(0x80u>>i);
-    Bytes p{wire};put32(p,period);return p;
+    return wire;
 }
-inline std::uint32_t waveformCrc(const std::vector<std::uint16_t>& samples) {
-    std::uint32_t c=0xffffffffu;
-    for(auto x:samples)for(Byte b:{Byte(x>>8),Byte(x)}) {
-        c^=b;for(int i=0;i<8;i++)c=(c>>1)^((0u-(c&1u))&0xedb88320u);
-    }
-    return c^0xffffffffu;
+inline Byte adcPairMaskFromWire(Byte wire){
+    Byte mask=0;for(int i=0;i<6;++i)if(wire&(0x80u>>i))mask|=Byte(1u<<i);
+    return mask;
 }
-inline Bytes uploadBegin(Byte ch,Byte token,bool loop,std::uint32_t period,
-                         const std::vector<std::uint16_t>& samples) {
-    if(ch>7 || period<160 || samples.empty() || samples.size()>268435456u)
-        throw std::invalid_argument("Invalid DDR waveform settings");
-    Bytes p{0x30,ch,token,Byte(loop)};put32(p,period);
-    put32(p,std::uint32_t(samples.size()));put32(p,waveformCrc(samples));return p;
+inline std::uint32_t adcPeriodForChannelRate(Byte pairMask,double hz){
+    const auto pairs=adcPairCount(pairMask);
+    if(!pairs||!std::isfinite(hz)||hz<=0)
+        throw std::invalid_argument("ADC rate requires enabled pairs and a positive finite channel rate");
+    const double period=double(AdcClockHz)/(hz*pairs);
+    if(!std::isfinite(period)||period<AdcMinPeriod||period>std::numeric_limits<std::uint32_t>::max())
+        throw std::invalid_argument("ADC channel rate outside supported range for enabled pairs");
+    return std::uint32_t(std::llround(period));
 }
-inline Bytes uploadChunk(Byte ch,Byte token,std::uint32_t offset,
-                         const std::vector<std::uint16_t>& samples) {
-    if(ch>7 || offset>=samples.size())throw std::invalid_argument("Invalid upload offset");
-    Bytes p{0x31,ch,token};put32(p,offset);
-    auto end=std::min<std::size_t>(samples.size(),std::size_t(offset)+124);
-    for(auto i=std::size_t(offset);i<end;++i){p.push_back(Byte(samples[i]>>8));p.push_back(Byte(samples[i]));}
-    return p;
+inline double adcChannelRate(Byte pairMask,std::uint32_t period){
+    const auto pairs=adcPairCount(pairMask);
+    return pairs&&period>=AdcMinPeriod?double(AdcClockHz)/period/pairs:0.;
+}
+inline Bytes adcCommand(Byte source, Byte seq, Byte pairMask) {
+    if(source<5 || source>8) throw std::invalid_argument("ADC source must be 5..8");
+    // Preserve the one-byte legacy mask command.
+    return buildCommand(source,seq,{adcWireMask(pairMask)});
+}
+inline Bytes adcCommand(Byte source,Byte seq,Byte pairMask,std::uint32_t period){
+    if(source<5||source>8||period<AdcMinPeriod)
+        throw std::invalid_argument("Invalid ADC source or conversion period");
+    Bytes payload{adcWireMask(pairMask)};put32(payload,period);
+    return buildCommand(source,seq,payload);
+}
+enum class AdcStatusField : Byte {State=0,Period=1,Dropped=2};
+inline Bytes adcStatusCommand(Byte seq,int adc,AdcStatusField field){
+    if(adc<1||adc>4||Byte(field)>2)throw std::invalid_argument("Invalid ADC status selector");
+    return buildCommand(HPU,seq,{0x03,Byte((adc-1)*3+Byte(field))});
 }
 inline Bytes hpuRead(Byte seq, Byte addr) { return buildCommand(HPU,seq,{0x02,addr}); }
 inline Bytes hpuWrite(Byte seq,Byte addr,std::uint32_t data,Byte strobe=0x0f) {
@@ -111,37 +128,6 @@ inline Bytes dacLoad(Byte seq, Byte source, Byte channel, Byte flags,
     for(auto code:samples) { payload.push_back(Byte(code>>8)); payload.push_back(Byte(code)); }
     return buildCommand(source,seq,payload);
 }
-inline std::uint32_t dacPeriod(double clock, double freq, int samplesPerCycle) {
-    if(!(std::isfinite(clock)&&std::isfinite(freq)) || clock<=0 || freq<=0 ||
-       samplesPerCycle<1 || samplesPerCycle>125)
-        throw std::invalid_argument("Invalid DAC clock/frequency/sample count");
-    double ideal=clock/(freq*samplesPerCycle);
-    if(!std::isfinite(ideal) || ideal<0.5 || ideal>4294967295.49)
-        throw std::invalid_argument("DAC period outside unsigned 32-bit range");
-    auto ticks=static_cast<std::uint64_t>(std::llround(ideal));
-    if(ticks<1 || ticks>4294967295ULL) throw std::invalid_argument("DAC period outside range");
-    return static_cast<std::uint32_t>(ticks);
-}
-enum class Wave {Sine,Cosine,Pulse,Triangle};
-inline std::vector<std::uint16_t> dacWaveform(Wave wave,int n,double amplitude,double fullScale,double dutyPct=50) {
-    if(n<1 || n>125 || !std::isfinite(amplitude) || !std::isfinite(fullScale) ||
-       amplitude<0 || fullScale<=0 || amplitude>fullScale ||
-       !std::isfinite(dutyPct) || dutyPct<=0 || dutyPct>=100)
-        throw std::invalid_argument("Invalid waveform settings");
-    std::vector<std::uint16_t> out; out.reserve(std::size_t(n));
-    for(int k=0;k<n;++k) {
-        double phase=double(k)/n, norm=0;
-        switch(wave) {
-            case Wave::Sine: norm=0.5*(1+std::sin(2*3.14159265358979323846*phase)); break;
-            case Wave::Cosine: norm=0.5*(1+std::cos(2*3.14159265358979323846*phase)); break;
-            case Wave::Pulse: norm=phase < dutyPct/100.0 ? 1.0:0.0; break;
-            case Wave::Triangle: norm=1.0-std::abs(2*phase-1); break;
-        }
-        out.push_back(std::uint16_t(std::clamp(std::llround(amplitude*norm/fullScale*65535.0),0LL,65535LL)));
-    }
-    return out;
-}
-
 enum class Kind {Telemetry,CommandEcho};
 struct Frame {
     Kind kind=Kind::Telemetry;
@@ -150,6 +136,21 @@ struct Frame {
     Bytes payload;
     std::size_t total=0;
 };
+// PS waveform replies have their own sequence and no hardware timestamp.
+inline bool firmwareWaveformReply(const Frame& f){
+    if(f.kind!=Kind::Telemetry||f.version!=V4||f.source<1||f.source>4||
+       f.timestamp!=0||f.payload.size()!=20)return false;
+    const auto op=f.payload[0];
+    return ((op>=0xa0&&op<=0xb3)||(op>=0x80&&op<=0x87))&&
+        f.payload[4]==0&&f.payload[5]==0&&f.payload[6]==0&&f.payload[7]==0;
+}
+// Hardware DAC status can carry a historical LDAC timestamp; it is not
+// evidence of the current FPGA counter, though it still consumes a PL sequence.
+inline bool sharedClockObservation(const Frame& f){
+    return f.kind==Kind::Telemetry&&sharedTimestampVersion(f.version)&&
+        !(f.version==V4&&f.source>=1&&f.source<=4&&f.payload.size()==20&&
+          ((f.payload[0]>=0xa0&&f.payload[0]<=0xb3)||(f.payload[0]>=0x80&&f.payload[0]<=0x87)));
+}
 inline std::vector<Frame> frameCandidates(const Byte* bytes, std::size_t count) {
     std::vector<Frame> frames;
     if(!bytes || !count) return frames;
@@ -185,7 +186,7 @@ inline std::vector<Frame> frameCandidates(const Byte* bytes, std::size_t count) 
 inline Bytes rebuildRaw(const Frame&f){
     Bytes raw;
     if(f.version==V4 && f.kind==Kind::Telemetry){
-        raw={V4,f.seq};put32(raw,std::uint32_t(f.timestamp>>32));put32(raw,std::uint32_t(f.timestamp));
+        raw={V4,f.seq};put64(raw,f.timestamp);
         raw.push_back(f.source);raw.push_back(f.lenM1);
     }else if(f.version==V3 && f.kind==Kind::Telemetry){
         raw={V3,f.seq};put32(raw,std::uint32_t(f.timestamp));
@@ -224,8 +225,8 @@ public:
                 (buf_[2]!=SPIKE || std::size_t(be16(buf_.data()+3))+1>MaxSpikeBytes || std::size_t(be16(buf_.data()+3))+1<257)) {
                 buf_.erase(buf_.begin()); ++parseErrors;continue;
             }
-            if(v==V4 && buf_.size()>=12 && !sourceValid(buf_[10])) {buf_.erase(buf_.begin());++parseErrors;continue;}
-            if(v==V3 && buf_.size()>=8 && !sourceValid(buf_[6])) {buf_.erase(buf_.begin());++parseErrors;continue;}
+            if((v==V3 && buf_.size()>=8 && !sourceValid(buf_[6]))||
+               (v==V4 && buf_.size()>=12 && !sourceValid(buf_[10]))) {buf_.erase(buf_.begin());++parseErrors;continue;}
             auto candidates=frameCandidates(buf_.data(),buf_.size());
             if(candidates.empty()) {
                 // V1: malformed source after minimum header is evidence to resync.

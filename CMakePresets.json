@@ -1,0 +1,98 @@
+{
+  "version": 3,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 21,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "XU5_WEB_CHIP_EDITOR": "OFF",
+        "XU5_BUILD_BENCHMARKS": "OFF"
+      }
+    },
+    {
+      "name": "gui",
+      "inherits": "base",
+      "cacheVariables": {
+        "XU5_BUILD_GUI": "ON",
+        "XU5_BUILD_CLI": "OFF",
+        "BUILD_TESTING": "OFF"
+      }
+    },
+    {
+      "name": "cli",
+      "inherits": "base",
+      "cacheVariables": {
+        "XU5_BUILD_GUI": "OFF",
+        "XU5_BUILD_CLI": "ON",
+        "BUILD_TESTING": "OFF"
+      }
+    },
+    {
+      "name": "development",
+      "inherits": "base",
+      "cacheVariables": {
+        "XU5_BUILD_GUI": "ON",
+        "XU5_BUILD_CLI": "ON",
+        "BUILD_TESTING": "ON",
+        "XU5_BUILD_BENCHMARKS": "ON"
+      }
+    },
+    {
+      "name": "core-tests",
+      "inherits": "base",
+      "cacheVariables": {
+        "XU5_BUILD_GUI": "OFF",
+        "XU5_BUILD_CLI": "OFF",
+        "XU5_BUILD_API": "OFF",
+        "BUILD_TESTING": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "gui",
+      "configurePreset": "gui",
+      "configuration": "Release"
+    },
+    {
+      "name": "cli",
+      "configurePreset": "cli",
+      "configuration": "Release"
+    },
+    {
+      "name": "development",
+      "configurePreset": "development",
+      "configuration": "Release"
+    },
+    {
+      "name": "core-tests",
+      "configurePreset": "core-tests",
+      "configuration": "Release"
+    }
+  ],
+  "testPresets": [
+    {
+      "name": "development",
+      "configurePreset": "development",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "core-tests",
+      "configurePreset": "core-tests",
+      "configuration": "Release",
+      "output": {
+        "outputOnFailure": true
+      }
+    }
+  ]
+}

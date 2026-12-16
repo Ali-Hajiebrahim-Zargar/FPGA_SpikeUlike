@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpikeuLike | Programming chain explorer</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="shell">
+<header class="top">
+  <div class="brand"><div class="logo" aria-hidden="true">S<span></span></div>
+    <div><h1>SpikeuLike</h1><p class="muted">Programming chain explorer</p></div>
+  </div>
+  <div class="actions"><span class="tag" id="mode">Read only</span>
+    <button id="theme" class="small" type="button" title="Switch color theme">Theme: auto</button>
+    <button id="download-all" class="small" type="button">Export all bits</button>
+    <button id="program-chip" class="primary" type="button" disabled>Program chip</button>
+  </div>
+</header>
+<section id="editor-toolbar" class="panel editor-toolbar" hidden>
+  <div><strong id="change-status">No changes</strong><p class="muted">Compared with the loaded configuration</p></div>
+  <div class="actions">
+    <button id="undo" class="small" type="button">Undo</button>
+    <button id="redo" class="small" type="button">Redo</button>
+    <button id="reset" class="small" type="button">Reset</button>
+    <button id="save-config" class="primary" type="button">Save configuration</button>
+  </div>
+</section>
+<section class="panel">
+  <div class="heading">
+    <div><h2>Programming chain</h2><p class="muted">Transmission order · First bit on the left</p></div>
+    <div class="total"><strong id="total">0</strong><span class="muted">configuration bits</span></div>
+  </div>
+  <div id="map" class="chain-map" aria-label="Proportional programming chain"></div>
+  <div class="ends"><span>0 · First transmitted</span><span id="last-index"></span></div>
+  <div id="blocks" class="blocks" aria-label="Select circuit block"></div>
+</section>
+<div class="workspace">
+  <section class="panel instances-panel">
+    <div class="heading"><div><h2 id="unit-title">Instances</h2><p class="muted" id="unit-sub"></p></div></div>
+    <label class="search-label" for="search">Find an instance</label>
+    <input id="search" type="search" placeholder="Search by name…" autocomplete="off">
+    <div id="units" class="units" aria-label="Select circuit instance"></div>
+    <div class="panel-footer"><span id="match-count" class="muted"></span>
+      <button id="export-block" class="small" type="button">Export block</button></div>
+  </section>
+  <section class="panel inspector">
+    <div id="crumb" class="crumb"></div>
+    <div class="heading">
+      <div><h2 id="selected" class="instance-name"></h2><p id="instance-range" class="muted"></p></div>
+      <span class="tag" id="length"></span>
+    </div>
+    <div id="bulk-controls" class="bulk-controls" hidden>
+      <label><input id="bulk-toggle" type="checkbox"> Edit multiple taxels</label>
+      <div id="bulk-options" hidden>
+        <div class="actions"><button id="bulk-all" class="small" type="button">Select all</button>
+        <button id="bulk-clear" class="small" type="button">Clear selection</button><span id="bulk-count" class="muted"></span></div>
+        <div id="bulk-grid" class="bulk-grid"></div>
+        <p class="muted bulk-hint">Choose a parameter value, then click Apply to update that parameter in all selected taxels. The bit display below still shows the inspected taxel.</p>
+      </div>
+    </div>
+    <div id="parameters" class="parameters"></div>
+    <div id="electrical-results" class="parameters"></div>
+    <p id="edit-error" class="edit-error" role="alert" hidden></p>
+    <div class="sequence-head"><span>Raw transmission sequence</span><div class="actions">
+      <button id="copy-unit" class="small" type="button">Copy bits</button>
+      <button id="export-unit" class="small" type="button">Export</button></div></div>
+    <div class="raw" id="raw"></div>
+    <div class="legend"><span><i class="zero"></i>0 · Logic low</span><span><i class="one"></i>1 · Logic high</span><span>Click any bit to inspect</span><span id="change-legend" hidden><i class="changed"></i>Modified</span></div>
+    <div class="fields" id="fields"></div>
+    <div class="detail">
+      <div class="heading"><h3>Selected bit</h3><div class="actions">
+        <button id="previous-bit" class="small" type="button" title="Previous bit" aria-label="Previous bit">←</button>
+        <button id="next-bit" class="small" type="button" title="Next bit" aria-label="Next bit">→</button>
+      </div></div>
+      <div id="bit-info"></div>
+    </div>
+  </section>
+</div>
+<footer>
+  <div><strong id="config-title">Configuration snapshot</strong><p class="muted" id="config-path"></p><p class="muted" id="config-note">Regenerate after editing JSON. No configuration is modified. Hardware bit assignments and IC paths still require netlist verification.</p></div>
+  <form id="jump-form"><label for="jump">Jump to global bit index</label><div class="actions"><input id="jump" type="number" min="0" step="1" required><button class="small" type="submit">Go</button></div></form>
+</footer>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+</main>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<script src="app.js"></script>
+<script src="bootstrap.js"></script>
+</body>
+</html>

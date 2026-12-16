@@ -1,0 +1,7 @@
+add_library(xu5_protocol INTERFACE)
+target_include_directories(xu5_protocol INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
+if(XU5_BUILD_API OR XU5_BUILD_GUI OR XU5_BUILD_CLI)
+    find_package(Threads REQUIRED)
+    add_library(fpga_api STATIC fpga_client.cpp)
+    target_link_libraries(fpga_api PUBLIC xu5_protocol Qt6::Core Qt6::Network Threads::Threads)
+endif()

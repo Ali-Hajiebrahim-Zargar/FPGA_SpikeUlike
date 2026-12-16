@@ -1,5 +1,7 @@
 param(
-    [string]$QtRoot = ""
+    [string]$QtRoot = "",
+    [string]$SpikeUlikeChainDir = "",
+    [string]$BoostDir = ""
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -19,7 +21,13 @@ if (-not $QtRoot -or -not (Test-Path (Join-Path $QtRoot "lib\cmake\Qt6\Qt6Config
 $cmake = Get-Command cmake.exe -ErrorAction SilentlyContinue
 if (-not $cmake) { throw "cmake.exe not found in PATH. Install CMake or use the Qt-provided build tools." }
 $build = Join-Path $root "build"
-& $cmake.Source -S $root -B $build -G "Visual Studio 17 2022" -A x64 "-DCMAKE_PREFIX_PATH=$QtRoot" -DXU5_BUILD_GUI=ON
+$extra = @("-DSPIKEULIKE_CHAIN_DIR=")
+if ($SpikeUlikeChainDir) {
+    $SpikeUlikeChainDir = (Resolve-Path $SpikeUlikeChainDir).Path
+    $extra = @("-DSPIKEULIKE_CHAIN_DIR=$SpikeUlikeChainDir")
+}
+if ($BoostDir) { $extra += "-DBoost_DIR=$((Resolve-Path $BoostDir).Path)" }
+& $cmake.Source -S $root -B $build -G "Visual Studio 17 2022" -A x64 "-DCMAKE_PREFIX_PATH=$QtRoot" -DXU5_BUILD_GUI=ON -DXU5_BUILD_CLI=ON -DBUILD_TESTING=ON -DXU5_BUILD_BENCHMARKS=OFF @extra
 if ($LASTEXITCODE -ne 0) { throw "CMake configure failed. Check Visual Studio 2022 C++ tools and the Qt kit." }
 & $cmake.Source --build $build --config Release --parallel
 if ($LASTEXITCODE -ne 0) { throw "C++ compile failed." }

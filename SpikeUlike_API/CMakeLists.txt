@@ -1,0 +1,7 @@
+add_library(xu5_capture INTERFACE)
+target_include_directories(xu5_capture INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}")
+target_link_libraries(xu5_capture INTERFACE xu5_protocol)
+if(XU5_BUILD_API OR XU5_BUILD_GUI OR XU5_BUILD_CLI)
+    add_library(spikeulike_api STATIC spikeulike.cpp)
+    target_link_libraries(spikeulike_api PUBLIC fpga_api xu5_capture spikeulike_config)
+endif()

@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "name": "SA characterization",
+  "programming": {
+    "enabled": true,
+    "configuration": "../spikeulike_data_chain/configs",
+    "settling_ms": 1000
+  },
+  "acquisition": {
+    "adc_signals": [
+      "voltage_generator.vb_dc",
+      "input_stage.in_insulated",
+      "sa.mem",
+      "sa.in",
+      "sa.adap",
+      "sa.spike"
+    ],
+    "aer": [
+      {
+        "taxel": 12,
+        "circuits": [
+          "FA",
+          "SA"
+        ]
+      }
+    ],
+    "adc_full_scale_v": 0
+  },
+  "stimulation": {
+    "dac": 1,
+    "channel": 0,
+    "waveform": "triangle",
+    "frequency_hz": 2,
+    "amplitude_v": 0.5,
+    "samples_per_cycle": 125,
+    "full_scale_v": 1.8,
+    "pulse_duty_pct": 50
+  },
+  "timing": {
+    "baseline_ms": 2000,
+    "stimulation_ms": 10000,
+    "recovery_ms": 2000
+  },
+  "output": {
+    "directory": "./results",
+    "prefix": "sa_characterization"
+  }
+}

@@ -357,7 +357,15 @@ static int SendCmdPacketToPl(const u8 *DataPtr, u32 Length)
         return XST_FAILURE;
     }
 
-    if (XAxiDma_Busy(&AxiDmaCmd, XAXIDMA_DMA_TO_DEVICE)) return XST_FAILURE;
+    const u32 CmdStatus = XAxiDma_ReadReg(
+        AxiDmaCmd.RegBase, XAXIDMA_SR_OFFSET);
+
+    if (CmdStatus & XAXIDMA_ERR_ALL_MASK)
+        return XST_FAILURE;
+
+    if (!(CmdStatus & XAXIDMA_HALTED_MASK) &&
+        XAxiDma_Busy(&AxiDmaCmd, XAXIDMA_DMA_TO_DEVICE))
+        return XST_FAILURE;
 
     if (DataPtr != CmdDmaTxBuf) {
         for (i = 0U; i < Length; i++) {

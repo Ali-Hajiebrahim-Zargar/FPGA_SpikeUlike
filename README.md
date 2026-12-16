@@ -1,3 +1,97 @@
+# SpikeUlike FPGA - Phase 2 Updated Release
+
+**December 16, 2026**
+
+## Release status
+
+- FPGA implementation: PASS
+- Firmware compilation: PASS
+- Windows GUI compilation: PASS
+- Automated GUI and API tests: 26/26 PASS
+- Physical Ethernet communication: PASS
+- Command and telemetry DMA: PASS
+- ASIC programming: operator confirmed PASS
+
+## Firmware correction
+
+Fixed the command DMA startup guard in echo.c.
+
+The previous implementation incorrectly rejected the
+initial DMA transfer when the channel was halted.
+
+The corrected implementation distinguishes halted and
+busy states and checks DMA error flags before transmission.
+
+The original FPGA bitstream, XSA and FSBL are unchanged.
+
+## Physical validation
+
+The following results were obtained on the physical board:
+
+- Ethernet ping: 4/4 successful.
+- PS-generated UDP response: PASS.
+- Command DMA and PL register access: PASS.
+- Hardware monitor ID: 0x534D0001.
+- AXI response status: 0.
+- Telemetry V4 reception: PASS.
+- PS communication after PL access: PASS.
+- SpikeUlike ASIC programming: operator confirmed PASS.
+
+## Download
+
+| Artifact | Link |
+|---|---|
+| SD card boot image | [BOOT.BIN](release/phase2-20261215/BOOT.BIN) |
+| Windows x64 GUI | [Mercury_XU5_GUI.exe](release/phase2-20261215/GUI/Mercury_XU5_GUI.exe) |
+| GUI documentation | [GUI README](release/phase2-20261215/GUI/README.md) |
+| Application firmware | [ELF](release/phase2-20261215/lwip_echo_server.elf) |
+| FPGA bitstream | [BIT](release/phase2-20261215/Mercury_XU5_Phase2.bit) |
+| Hardware platform | [XSA](release/phase2-20261215/Mercury_XU5_Phase2.xsa) |
+| Artifact checksums | [SHA256SUMS](release/phase2-20261215/SHA256SUMS.txt) |
+
+## Ethernet settings
+
+| Parameter | Value |
+|---|---|
+| Transport | UDP |
+| Board IP | 192.168.1.50 |
+| Remote port | 5001 |
+| Local port | 5002 |
+| Telemetry | V4 |
+| Timestamp resolution | 10 ns |
+
+## Updated Windows GUI
+
+The updated application includes ASIC programming,
+HPU monitoring, ADC acquisition, DDR waveform playback,
+DAC control, experiment configuration, recording and replay.
+
+Built with Qt 6.12.0, MinGW GCC 13.1.0 and Boost 1.87.0.
+
+Host software integration reference:
+
+https://github.com/alfadi01/FPGA_SpikeUlike
+
+Commit: 2f2fbcdeaa52719b9fc103c3c2f22b9bc0e2c57a
+
+The upstream repository was not modified.
+
+The executable requires matching Qt and MinGW runtime DLLs.
+See the GUI documentation for deployment instructions.
+
+## Remaining validation
+
+Full analog ADC/DAC validation, maximum sustained throughput
+and long-duration stability testing remain outstanding.
+
+## Historical development documentation
+
+The following sections preserve the original development
+record. The December 16 update takes precedence where
+earlier release information differs.
+
+---
+
 # SpikeUlike FPGA — Phase 2 integration release candidate (2026-12-15)
 
 **Build and simulation accepted; physical board validation pending.** This branch preserves the entire local Phase 2 development history, the exact source integration used for the routed FPGA, the final Ethernet-only Vitis application, the Windows GUI, and the corresponding build artifacts. It does not claim that the new firmware has been booted on a physical board. The prior README follows this release record for historical reference.
