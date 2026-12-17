@@ -1,9 +1,9 @@
 Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
 ---------------------------------------------------------------------------------------------------------------------------------------------
 | Tool Version : Vivado v.2025.1 (win64) Build 6140274 Thu May 22 00:12:29 MDT 2025
-| Date         : Tue Dec 15 18:03:37 2026
+| Date         : Thu Dec 17 16:31:55 2026
 | Host         : IITICB005LW006 running 64-bit major release  (build 9200)
-| Command      : report_methodology -file C:/p2f_1215_170439_362/release/methodology.rpt
+| Command      : report_methodology -file C:/p2spi_1217_154945_output/methodology.rpt
 | Design       : Mercury_XU5_wrapper
 | Device       : xczu5ev-sfvc784-2-i
 | Speed File   : -2
@@ -521,7 +521,7 @@ Related violations: <none>
 
 ULMTCS-2#1 Warning
 Control Sets use limits require reduction  
-This design uses 7435 control sets (vs. available limit of 29280, determined by 1 control set per CLB). This exceeds the control set use guideline of 15 percent. This is at a level where reduction is REQUIRED (see UG949). Use report_control_sets to get more details.
+This design uses 7322 control sets (vs. available limit of 29280, determined by 1 control set per CLB). This exceeds the control set use guideline of 15 percent. This is at a level where reduction is REQUIRED (see UG949). Use report_control_sets to get more details.
 Related violations: <none>
 
 CLKC-32#1 Advisory

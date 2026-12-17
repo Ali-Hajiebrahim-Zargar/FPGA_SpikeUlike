@@ -13,8 +13,8 @@ the same nominal rate, but different ADCs may use different rates.
 
 For N enabled pairs, a requested per-channel rate f gives:
 period = round(100,000,000 / (N * f)) in 10 ns ticks.
-The supported conversion period range is 146..4,294,967,295 ticks (from
-the imported driver's generics). Impossible rates are rejected, not clamped.
+The supported conversion period range is 338..4,294,967,295 ticks (from
+the corrected 5 MHz ADC driver's generics). Impossible rates are rejected, not clamped.
 
 | Enabled pairs | Physical channels | Period for 10 kS/s/channel | Nominal samples/s/channel |
 |---:|---:|---:|---:|

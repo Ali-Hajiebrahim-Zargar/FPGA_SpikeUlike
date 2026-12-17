@@ -68,7 +68,7 @@ inline Bytes buildCommand(Byte source, Byte seq, const Bytes& payload) {
 }
 // Phase 2 AD7266 driver: one conversion for each enabled pair in round-robin
 // order. Each conversion yields two samples, one per channel in that pair.
-inline constexpr std::uint32_t AdcClockHz=100000000, AdcMinPeriod=146, AdcDefaultPeriod=1000;
+inline constexpr std::uint32_t AdcClockHz=100000000, AdcMinPeriod=338, AdcDefaultPeriod=1000;
 inline unsigned adcPairCount(Byte mask){
     if(mask>0x3f)throw std::invalid_argument("Invalid ADC pair mask");
     unsigned n=0;for(;mask;mask=Byte(mask>>1))n+=mask&1u;

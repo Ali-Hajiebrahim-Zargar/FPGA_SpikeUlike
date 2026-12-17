@@ -1,6 +1,6 @@
 # SpikeUlike FPGA - Phase 2 Updated Release
 
-**December 16, 2026**
+**December 17, 2026**
 
 ## Release status
 
@@ -12,6 +12,31 @@
 - Command and telemetry DMA: PASS
 - ASIC programming: operator confirmed PASS
 
+## ADC SPI timing correction (December 17, 2026)
+
+- AD7266 SPI clock reduced from 12.5 MHz to 5 MHz.
+- SPI half-period increased from 40 ns to 100 ns.
+- FPGA system clock remains 100 MHz.
+- Minimum conversion period increased from 146 to 338 ticks.
+- All four ADC drivers use the new divider.
+- Independent ADC RTL simulation: PASS.
+- FPGA synthesis, implementation, timing and DRC: PASS.
+- Setup slack: +0.319 ns; hold slack: +0.011 ns.
+- Physical sinusoidal ADC measurement: operator confirmed PASS.
+- GUI/API minimum-period validation updated to match the FPGA.
+- Updated GUI compilation and automated tests: PASS.
+- FSBL, Cortex-A53 firmware and V4 telemetry format unchanged.
+- Timestamp resolution remains 10 ns.
+
+The previous 12.5 MHz implementation is superseded by this
+hardware-tested correction. Full analog-channel coverage,
+maximum sustained throughput and long-duration stability
+remain to be validated.
+
+The minimum period corresponds to a theoretical conversion
+rate of approximately 295.86 kconversions/s per ADC.
+This is not a measured sustained Ethernet throughput.
+
 ## Firmware correction
 
 Fixed the command DMA startup guard in echo.c.
@@ -22,7 +47,7 @@ initial DMA transfer when the channel was halted.
 The corrected implementation distinguishes halted and
 busy states and checks DMA error flags before transmission.
 
-The original FPGA bitstream, XSA and FSBL are unchanged.
+The DMA correction remains active. The ADC SPI timing correction updates the bitstream and XSA. The FSBL and application firmware are unchanged.
 
 ## Physical validation
 
@@ -87,7 +112,7 @@ and long-duration stability testing remain outstanding.
 ## Historical development documentation
 
 The following sections preserve the original development
-record. The December 16 update takes precedence where
+record. The December 17 update takes precedence where
 earlier release information differs.
 
 ---

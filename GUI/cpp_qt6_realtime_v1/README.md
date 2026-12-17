@@ -1,3 +1,11 @@
+> Current Phase 2 release (December 17, 2026):
+> Windows x64 GUI build and automated tests passed.
+> The GUI uses UDP and the corrected 5 MHz ADC firmware.
+> Minimum ADC conversion period: 338 ticks.
+> See the root README and release GUI README for current
+> validation and deployment instructions.
+> The original development documentation follows.
+
 # Mercury XU5 / Mercury+ PE1 — Native C++/Qt real-time TC/TM GUI
 
 A **source-code C++17 port** of the Python `mercury_xu5_realtime_gui_v4.py` workflow, targeting **Windows x64** and Mercury XU5/PE1's bare-metal FPGA Ethernet application (`192.168.1.50:5001`). The maintained C++ host supports legacy firmware and Phase 2 V4 telemetry; see [integration status](../../docs/phase2-integration.md).

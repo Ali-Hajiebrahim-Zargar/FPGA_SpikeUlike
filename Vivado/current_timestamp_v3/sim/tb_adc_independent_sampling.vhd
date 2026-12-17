@@ -22,7 +22,7 @@ architecture sim of tb_adc_independent_sampling is
         of std_logic_vector(15 downto 0);
 
     constant PERIODS : nat_array :=
-        (200,300,400,500);
+        (400,500,600,700);
 
     signal clk : std_logic := '0';
     signal rst : std_logic := '1';
@@ -89,7 +89,7 @@ begin
         dut : entity work.ad7266_axis_driver
             generic map (
                 G_FIFO_DEPTH => 4,
-                G_SPI_DIV_HALF => 4,
+                G_SPI_DIV_HALF => 10,
                 G_ACQ_CYCLES => 16
             )
             port map (
@@ -394,7 +394,7 @@ begin
 
         -- Keep the telemetry completely blocked.
 
-        wait for 35 us;
+        wait for 60 us;
 
         for i in 0 to 3 loop
 

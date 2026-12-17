@@ -1,6 +1,6 @@
-﻿# SpikeUlike Phase 2 - Windows x64 GUI
+# SpikeUlike Phase 2 - Windows x64 GUI
 
-Updated: December 16, 2026
+Updated: December 17, 2026
 
 ## Validation
 
@@ -15,7 +15,7 @@ Updated: December 16, 2026
 
 Use the corrected BOOT.BIN from this release.
 The command DMA initialization bug has been fixed.
-The original FPGA bitstream, XSA and FSBL are unchanged.
+The ADC SPI clock is now 5 MHz. The GUI/API enforces a minimum conversion period of 338 ticks. The FSBL and Cortex-A53 firmware are unchanged.
 
 ## Ethernet configuration
 

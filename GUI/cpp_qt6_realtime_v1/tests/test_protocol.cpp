@@ -34,7 +34,7 @@ int main(){
     rejects([]{adcPeriodForChannelRate(63,200000);});
     rejects([]{adcPeriodForChannelRate(1,1e-8);});
     rejects([]{adcPeriodForChannelRate(1,std::numeric_limits<double>::quiet_NaN());});
-    rejects([]{adcCommand(5,0,1,145);});
+    rejects([]{adcCommand(5,0,1,337);});
     rejects([]{adcCommand(5,0,64,1000);});
     assert(adcCommand(5,0,0,AdcMinPeriod).size()==9);
     rejects([]{adcStatusCommand(0,5,AdcStatusField::State);});
