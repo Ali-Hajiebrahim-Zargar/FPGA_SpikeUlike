@@ -47,6 +47,14 @@ int main(int argc,char** argv){
         check(preview.period==800&&preview.samples==samples&&preview.flags==6,"preview mismatch");
         check(preview.packet==dacLoad(0,1,0,6,800,samples),"preview packet mismatch");
         check(system.diagnostics().network.nextSequence==0,"preview changed sequence");
+        dac.offsetV=.3;
+        preview=system.previewDac(dac);
+        samples=dacWaveform(dac.waveform,dac.samples,dac.amplitudeV,dac.fullScaleV,dac.dutyPct,dac.offsetV);
+        check(preview.samples==samples&&preview.samples.front()==20025,"offset preview mismatch");
+        check(preview.packet==dacLoad(0,1,0,6,800,samples),"offset preview packet mismatch");
+        auto invalid=dac;invalid.offsetV=1.5;
+        bool invalidVoltage=false;try{(void)system.previewDac(invalid);}catch(const std::invalid_argument&){invalidVoltage=true;}
+        check(invalidVoltage&&system.diagnostics().network.nextSequence==0,"invalid voltage accepted");
         bool rejected=false;try{system.enableAdcPairs(1,1);}catch(const std::exception&){rejected=true;}
         check(rejected&&system.diagnostics().network.nextSequence==0,"disconnected command accepted");
         ConnectionSettings settings{"127.0.0.1",mock.socket.localPort(),0,Transport::UDP};

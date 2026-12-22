@@ -18,6 +18,7 @@ struct DacConfig {
     Wave waveform=Wave::Sine;
     double frequencyHz=1000,amplitudeV=0.5,fullScaleV=1.8,clockHz=100e6,dutyPct=50;
     bool autoStart=false,armOnly=true,resetPhase=true;
+    double offsetV=0; // Lower waveform voltage; amplitude is the excursion above it.
 };
 struct DacPreview {
     std::uint32_t period=0;

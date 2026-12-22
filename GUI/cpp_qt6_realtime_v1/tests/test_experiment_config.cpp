@@ -19,6 +19,7 @@ int main(int argc,char** argv){
     original.plan.dac.waveform=Wave::Triangle;
     original.plan.dac.frequencyHz=2;
     original.plan.dac.amplitudeV=.5;
+    original.plan.dac.offsetV=.3;
     original.plan.selection.addAdcSignal("sa.mem");
     original.plan.selection.addAerTaxel(12,{AerCircuit::SA});
     original.scale={{2.5,2.5,1.8,1.8}};
@@ -45,6 +46,7 @@ int main(int argc,char** argv){
     assert(loaded.plan.selection.aerAddresses.count()==3);
     assert(loaded.plan.selection.aerAddresses.test(aerAddress(12,AerCircuit::SA)));
     assert(loaded.plan.dac.waveform==Wave::Triangle&&loaded.plan.dac.frequencyHz==2);
+    assert(loaded.plan.dac.offsetV==.3);
     assert(loaded.scale==original.scale);
     assert(loaded.outputDirectory==(root/"results"));
     assert(loaded.newOutput().parent_path()==loaded.outputDirectory);
@@ -76,6 +78,11 @@ int main(int argc,char** argv){
     const auto again=ExperimentFile::load(file);
     assert(again.plan.bits==loaded.plan.bits&&again.plan.selection.adcChannels==loaded.plan.selection.adcChannels);
     assert(again.plan.selection.aerAddresses==loaded.plan.selection.aerAddresses);
+    assert(again.plan.dac.offsetV==.3);
+    auto legacy=roundtrip;auto legacyDac=legacy.value("stimulation").toObject();
+    legacyDac.remove("offset_v");legacy["stimulation"]=legacyDac;
+    experimentjson::write(file,legacy);
+    assert(ExperimentFile::load(file).plan.dac.offsetV==0);
     auto reject=[&](QJsonObject bad){
         experimentjson::write(file,bad);bool failed=false;
         try{(void)ExperimentFile::load(file);}catch(const std::exception&){failed=true;}
@@ -92,6 +99,8 @@ int main(int argc,char** argv){
     prog["configuration"]=chip;bad["programming"]=prog;reject(bad);
     bad=json;auto dac=bad.value("stimulation").toObject();dac["channel"]=8;bad["stimulation"]=dac;reject(bad);
     bad=json;dac=bad.value("stimulation").toObject();dac["amplitude_v"]=2.;bad["stimulation"]=dac;reject(bad);
+    bad=json;dac=bad.value("stimulation").toObject();dac["offset_v"]=1.4;bad["stimulation"]=dac;reject(bad);
+    bad=json;dac=bad.value("stimulation").toObject();dac["offset_v"]=-.1;bad["stimulation"]=dac;reject(bad);
     bad=json;auto acq=bad.value("acquisition").toObject();acq["adc_signals"]=QJsonArray{"unknown.signal"};bad["acquisition"]=acq;reject(bad);
     bad=json;bad["acquisition"]=QJsonObject{};reject(bad);
     bad=json;auto output=bad.value("output").toObject();output["prefix"]="../wrong";bad["output"]=output;reject(bad);

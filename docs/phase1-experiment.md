@@ -62,9 +62,12 @@ are rejected. Required sections:
   means unknown, not zero physical voltage. An imported recipe keeps its
   calibration for experiment runs rather than silently using GUI-global settings.
 - `stimulation`: exactly one DAC 1..4, channel 0..7 (A..H), waveform sine,
-  cosine, pulse or triangle, frequency_hz, amplitude_v, samples_per_cycle
-  (1..125), full_scale_v, optional pulse_duty_pct (default 50). The clock is
-  fixed at 100 MHz; the existing waveform is unipolar from 0 to amplitude.
+  cosine, pulse or triangle, frequency_hz, amplitude_v, optional offset_v
+  (default 0), samples_per_cycle (1..125), full_scale_v, optional pulse_duty_pct
+  (default 50). The clock is fixed at 100 MHz. The waveform spans offset to
+  offset + amplitude; both must be nonnegative and their sum must not exceed full_scale_v.
+  The SpikeUlike GUI fixes the DAC full scale to 1.8 V; imported recipes with
+  another DAC full scale are rejected. The CLI and hardware API remain configurable.
   The controller always arms before starting and resets phase.
 - `timing`: baseline_ms (0..3600000), stimulation_ms and recovery_ms
   (100..3600000).

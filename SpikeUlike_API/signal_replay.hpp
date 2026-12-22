@@ -40,6 +40,7 @@ inline int replayTrack(const ReplayRecord& r){
     return r.source==HPU?replayAerTrack(aerEventAddress(r.value)):replayAdcTrack(r.source-4,r.channel);
 }
 struct ReplayEventBin {double first=0,last=0;std::uint64_t count=0;};
+struct DacCsvExportResult {std::uint64_t samples=0,duplicates=0;};
 struct ReplayPreview {
     std::vector<Sample> points;
     std::uint64_t count=0;
@@ -337,6 +338,76 @@ public:
             out<<'\n';++n;if(!out)throw std::runtime_error("CSV write failed");
         },cancel);
         if(!out)throw std::runtime_error("CSV write failed");return n;
+    }
+    // DAC import format: one ADC track, original voltages and time relative
+    // to the first chronological sample. No interpolation or normalization.
+    DacCsvExportResult exportDacCsv(std::ostream& out,int track,double start,double end,
+            double adcFullScale,double dacFullScale,const std::atomic<bool>* cancel=nullptr)const{
+        if(!replayAdc(track))throw std::invalid_argument("DAC CSV requires exactly one ADC track");
+        if(!std::isfinite(adcFullScale)||adcFullScale<=0||!std::isfinite(dacFullScale)||dacFullScale<=0)
+            throw std::invalid_argument("Invalid ADC or DAC full scale");
+        out.imbue(std::locale::classic());out<<"time_s,voltage_v\n"<<std::setprecision(17);
+        DacCsvExportResult result;
+        bool pending=false;double first=0,previous=0,voltage=0;
+        const auto calibrated=[&](std::uint16_t code){
+            const double v=code*adcFullScale/4096.0;
+            if(!std::isfinite(v)||v<0||v>dacFullScale)
+                throw std::invalid_argument("ADC voltage outside DAC range; check the replay calibration or select another segment");
+            return v;
+        };
+        const auto flush=[&]{
+            out<<previous-first<<','<<voltage<<'\n';
+            if(!out)throw std::runtime_error("CSV write failed");
+            ++result.samples;
+        };
+        const auto append=[&](double time,double v){
+            if(!pending){first=time;pending=true;}
+            else if(time==previous)++result.duplicates;
+            else{
+                if(time<previous)throw std::runtime_error("DAC CSV timestamps are out of order");
+                flush();
+            }
+            previous=time;voltage=v; // Last recorded value wins for equal times.
+        };
+        bool reorder=false;
+        if(basis_==ReplayClock::Fpga&&backward_){
+            // Late records on other tracks need not force this ADC segment
+            // into memory. Check its order before allocating a sort buffer.
+            double last=-std::numeric_limits<double>::infinity();
+            visit(track,start,end,[&](const ReplayRecord&,double t,std::uint64_t){
+                if(t<last)reorder=true;
+                last=t;
+            },cancel);
+        }
+        if(reorder){
+            // Late arrivals can cross sparse index blocks. Sort only this
+            // channel/interval, using the original record order for ties.
+            // Bound fallback memory; chronological exports remain streaming.
+            constexpr std::size_t maxReorderSamples=4*1024*1024;
+            std::vector<Sample> samples;
+            visit(track,start,end,[&](const ReplayRecord& r,double t,std::uint64_t index){
+                if(samples.size()==maxReorderSamples)
+                    throw std::runtime_error("Too many samples to reorder for DAC CSV; select a shorter segment");
+                const auto code=std::uint16_t(r.value);(void)calibrated(code);
+                samples.push_back({t,code,index});
+            },cancel);
+            checkCancel(cancel);
+            std::sort(samples.begin(),samples.end(),ChannelCapture::before);
+            for(std::size_t i=0;i<samples.size();++i){
+                if(i%stride==0)checkCancel(cancel);
+                append(samples[i].t,calibrated(samples[i].code));
+            }
+        }else{
+            // The selected samples are nondecreasing. Keep only the pending
+            // distinct timestamp, even if other tracks have late arrivals.
+            visit(track,start,end,[&](const ReplayRecord& r,double t,std::uint64_t){
+                append(t,calibrated(std::uint16_t(r.value)));
+            },cancel);
+        }
+        checkCancel(cancel);
+        if(pending)flush();
+        if(result.samples<2)throw std::invalid_argument("DAC CSV requires at least two distinct ADC sample timestamps");
+        return result;
     }
     // channel=0 exports all recorded channels of a legacy single-ADC file.
     std::uint64_t exportCsv(std::ostream& out,int channel,double start,double end,double fullScale,

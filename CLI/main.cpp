@@ -1,4 +1,5 @@
 #include "command_dispatcher.hpp"
+#include "frontend_numeric_locale.hpp"
 #include <QtCore/QCoreApplication>
 #include <iostream>
 
@@ -9,6 +10,7 @@ void interrupt(int){interrupted=1;}
 }
 int main(int argc,char** argv){
     QCoreApplication app(argc,argv);
+    configureFrontendNumericLocale();
     std::signal(SIGINT,interrupt);std::signal(SIGTERM,interrupt);
     try{
         ConnectionSettings settings;int i=1;

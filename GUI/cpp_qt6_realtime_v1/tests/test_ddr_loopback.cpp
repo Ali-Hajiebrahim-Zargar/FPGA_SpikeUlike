@@ -121,8 +121,9 @@ int main(int argc,char** argv){
         });
         check(controller.ddrBusy(),"async upload not pending");controller.cancelDdrJob();
         check(done()&&!system.ddrReservedMask(),"cancel before BEGIN");
-        controller.uploadDdrAsync(2,7,10000,true,[](auto){return std::vector<std::uint16_t>{11,22,33};});
+        controller.uploadDdrAsync(2,7,true,[](auto){return PreparedDdrSamples{12345,{11,22,33}};});
         check(done()&&controller.state().ddrUploads[15].has_value()&&system.ddrStartableMask()==(1u<<15),"async upload/arm");
+        check(controller.state().ddrUploads[15]->period==12345,"prepared period propagated");
         QTemporaryDir directory;check(directory.isValid(),"temporary recording");
         auto path=std::filesystem::u8path(directory.filePath("sync.xu5sig").toUtf8().constData());
         RecordingSelection selection;selection.addAdcChannel(1,1);

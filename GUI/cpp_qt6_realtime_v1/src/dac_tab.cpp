@@ -1,5 +1,6 @@
 #include "main_window.hpp"
 #include "trace_widget.hpp"
+#include "ddr_file_preview.hpp"
 #include "ddr_samples.hpp"
 
 namespace xu5gui {
@@ -53,67 +54,152 @@ QWidget* MercuryGui::buildDac(){
     activityLayout->addLayout(actions);
     dacCommandSummary_=visualLabel("Select any active or inactive channels. Selection never sends a command.","muted");
     dacCommandSummary_->setWordWrap(true);activityLayout->addWidget(dacCommandSummary_);layout->addWidget(activity);
-    layout->addWidget(buildDdrPanel(tab));
+    // Mutually exclusive waveform types, independent of hardware selection.
+    dacModeSelector_=new QWidget;auto* modes=new QHBoxLayout(dacModeSelector_);
+    modes->setContentsMargins(0,0,0,0);modes->setSpacing(6);
+    dacModes_=new QButtonGroup(dacModeSelector_);dacModes_->setExclusive(true);
+    const QStringList modeNames{"Periodic","Raw codes","Custom CSV","Designed"};
+    for(int i=0;i<modeNames.size();++i){
+        auto* button=new guitheme::ChannelToggle(modeNames[i],dacModeSelector_);
+        dacModes_->addButton(button,i);modes->addWidget(button,1);
+        button->setChecked(i==0);
+    }
+    layout->addWidget(dacModeSelector_);
 
     auto* workspace=new QHBoxLayout;workspace->setSpacing(12);
-    auto* settings=visualPanel();dacEditor_=settings;
-    settings->setMinimumWidth(360);
+    auto* settings=visualPanel();
+    settings->setMinimumWidth(350);
     settings->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Minimum);
     auto* settingsLayout=new QVBoxLayout(settings);
-    settingsLayout->setContentsMargins(14,12,14,14);settingsLayout->setSpacing(12);
-    settingsLayout->setSizeConstraint(QLayout::SetMinimumSize);
-    settingsLayout->addWidget(visualLabel("Waveform configuration","heading"));
-    // Use flat label/input pairs rather than tightly nested, fixed-height cards.
+    settingsLayout->setContentsMargins(12,10,12,10);settingsLayout->setSpacing(8);
+    auto* configHeader=new QHBoxLayout;
+    configHeader->addWidget(visualLabel("Waveform configuration","heading"),1);
+    auto* voltageRange=visualLabel(QString("0 to %1 V").arg(GuiDacFullScaleV),"muted");
+    voltageRange->setToolTip("Fixed DAC output full scale");
+    configHeader->addWidget(voltageRange);settingsLayout->addLayout(configHeader);
     auto field=[](const QString& name,QWidget* control){
         auto* panel=new QWidget;auto* box=new QVBoxLayout(panel);
-        box->setContentsMargins(0,0,0,0);box->setSpacing(5);
+        box->setContentsMargins(0,0,0,0);box->setSpacing(3);
         box->addWidget(visualLabel(name,"muted"));box->addWidget(control);
         panel->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Minimum);
         control->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
         return panel;
     };
+    auto gridFor=[](QWidget* parent){
+        auto* grid=new QGridLayout(parent);grid->setContentsMargins(0,0,0,0);
+        grid->setHorizontalSpacing(8);grid->setVerticalSpacing(6);
+        grid->setColumnStretch(0,1);grid->setColumnStretch(1,1);
+        return grid;
+    };
     dacConfigSummary_=visualLabel("Select channels above to configure","muted");dacConfigSummary_->setWordWrap(true);
     settingsLayout->addWidget(dacConfigSummary_);
-    auto* grid=new QGridLayout;grid->setHorizontalSpacing(12);grid->setVerticalSpacing(12);
-    grid->setColumnStretch(0,1);grid->setColumnStretch(1,1);
+
+    // Only form inputs are disabled during hardware operations; the separate
+    // action/status area must keep cancellation available.
+    dacEditor_=new QWidget;auto* form=new QVBoxLayout(dacEditor_);
+    form->setContentsMargins(0,0,0,0);form->setSpacing(8);
+    dacPeriodicFields_=new QWidget;auto* grid=gridFor(dacPeriodicFields_);
     dacWave_=new QComboBox;dacWave_->addItems({"Sine","Cosine","Pulse","Triangle"});
-    dacFreq_=dbl(1000,0.000001,1e8,6);dacFreq_->setSingleStep(100);
-    dacAmp_=dbl(1.0,0,100,4);
-    dacSamples_=new guitheme::NoWheelSpinBox;dacSamples_->setRange(1,125);dacSamples_->setValue(125);
-    grid->addWidget(field("Waveform",dacWave_),0,0);grid->addWidget(field("Frequency (Hz)",dacFreq_),0,1);
-    grid->addWidget(field("Amplitude (V)",dacAmp_),1,0);grid->addWidget(field("Samples / cycle",dacSamples_),1,1);
-    settingsLayout->addLayout(grid);
-    auto* separator=new QFrame;separator->setFrameShape(QFrame::HLine);separator->setFrameShadow(QFrame::Plain);
-    settingsLayout->addWidget(separator);
-    auto* advancedToggle=new QPushButton("Advanced settings  +");advancedToggle->setCheckable(true);
-    advancedToggle->setCursor(Qt::PointingHandCursor);settingsLayout->addWidget(advancedToggle);
-    auto* advanced=new QWidget;advanced->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Minimum);
-    auto* advancedLayout=new QVBoxLayout(advanced);advancedLayout->setContentsMargins(0,2,0,2);
-    advancedLayout->setSpacing(12);advancedLayout->setSizeConstraint(QLayout::SetMinimumSize);
-    auto* advancedGrid=new QGridLayout;advancedGrid->setHorizontalSpacing(12);advancedGrid->setVerticalSpacing(12);
-    advancedGrid->setColumnStretch(0,1);advancedGrid->setColumnStretch(1,1);
-    dacScale_=dbl(1.8,0.001,100,4);dacDuty_=dbl(50,0.01,99.99,2);
-    dacReset_=new guitheme::ChannelToggle("Reset waveform phase");dacReset_->setChecked(true);
-    advancedGrid->addWidget(field("DAC full-scale (V)",dacScale_),0,0);
-    advancedGrid->addWidget(field("Pulse duty (%)",dacDuty_),0,1);
-    advancedLayout->addLayout(advancedGrid);
-    // Phase reset occupies a separate full-width row: it never shares a field cell.
-    advancedLayout->addWidget(dacReset_);
-    settingsLayout->addWidget(advanced);advanced->hide();
-    connect(advancedToggle,&QPushButton::toggled,advanced,[advanced,advancedToggle](bool on){
-        advanced->setVisible(on);advancedToggle->setText(on?"Advanced settings  -":"Advanced settings  +");
-        advanced->updateGeometry();advanced->parentWidget()->updateGeometry();
+    dacEngine_=new QComboBox;dacEngine_->addItems({"BRAM","DDR"});
+    dacEngine_->setToolTip("BRAM: standard periodic waveform. DDR: sampled cycle using DDR playback.");
+    dacAmp_=dbl(1.0,0,GuiDacFullScaleV,4);dacOffset_=dbl(0.0,0,GuiDacFullScaleV,4);
+    dacAmp_->setToolTip("Voltage excursion above the offset (peak-to-peak)");
+    dacOffset_->setToolTip("Minimum waveform voltage");
+    grid->addWidget(field("Waveform",dacWave_),0,0);
+    grid->addWidget(field("Playback engine",dacEngine_),0,1);
+    grid->addWidget(field("Amplitude (V)",dacAmp_),1,0);
+    grid->addWidget(field("Offset (V)",dacOffset_),1,1);
+    form->addWidget(dacPeriodicFields_);
+
+    ddrFile_=new QLineEdit;ddrFile_->setReadOnly(true);
+    ddrFile_->setMinimumWidth(0);
+    ddrBrowse_=btn("Browse...",tab,[this](){
+        const auto format=dacMode_==DacMode::Csv?"CSV (*.csv);;All files (*)":
+            "Raw codes (*.txt *.csv);;All files (*)";
+        const auto path=QFileDialog::getOpenFileName(this,"Open DAC waveform",ddrFile_->text(),format);
+        if(!path.isEmpty()){
+            ddrFile_->setText(path);ddrFile_->setToolTip(path);refreshDdrPreview(true);
+        }
+        refreshDdrPanel();
     });
-    auto* loadActions=new QHBoxLayout;loadActions->setSpacing(10);
+    ddrFileRow_=new QWidget;auto* fileLayout=new QVBoxLayout(ddrFileRow_);
+    fileLayout->setContentsMargins(0,0,0,0);fileLayout->setSpacing(3);
+    fileLayout->addWidget(visualLabel("Waveform file","muted"));
+    auto* fileRow=new QHBoxLayout;fileRow->setSpacing(6);
+    fileRow->addWidget(ddrFile_,1);fileRow->addWidget(ddrBrowse_);fileLayout->addLayout(fileRow);
+    form->addWidget(ddrFileRow_);
+
+    dacBramFields_=new QWidget;auto* bramGrid=gridFor(dacBramFields_);
+    dacFreq_=dbl(1000,0.000001,1e8,6);dacFreq_->setSingleStep(100);
+    dacSamples_=new guitheme::NoWheelSpinBox;dacSamples_->setRange(1,125);dacSamples_->setValue(125);
+    bramGrid->addWidget(field("Frequency (Hz)",dacFreq_),0,0);
+    bramGrid->addWidget(field("Samples / cycle",dacSamples_),0,1);
+    dacReset_=new guitheme::ChannelToggle("Reset waveform phase");dacReset_->setChecked(true);
+    bramGrid->addWidget(dacReset_,1,0,1,2);
+    form->addWidget(dacBramFields_);
+
+    ddrPanel_=new QWidget;auto* timing=gridFor(ddrPanel_);
+    ddrSamples_=new guitheme::NoWheelSpinBox;ddrSamples_->setRange(1,int(DdrMaxSamples));ddrSamples_->setValue(1000);
+    ddrRate_=dbl(10000,0.023284,625000,6);ddrRate_->setSingleStep(1000);
+    ddrRate_->setToolTip("For automatic CSV rate, this is the fallback rate for irregular timestamps.");
+    ddrLoop_=new QCheckBox("Loop until STOP");
+    ddrAutoRate_=new QCheckBox("Auto rate for uniform files");ddrAutoRate_->setChecked(true);
+    ddrSamplesField_=field("Samples / cycle",ddrSamples_);
+    ddrRateField_=field("Sample rate (S/s)",ddrRate_);timing->addWidget(ddrRateField_,0,0);
+    timing->addWidget(ddrSamplesField_,0,1);
+    timing->addWidget(ddrAutoRate_,1,0,1,2);
+    timing->addWidget(ddrLoop_,2,0,1,2);
+    form->addWidget(ddrPanel_);
+
+    dacDuty_=dbl(50,0.01,99.99,2);
+    dacDutyField_=field("Pulse duty (%)",dacDuty_);form->addWidget(dacDutyField_);
+    settingsLayout->addWidget(dacEditor_);
+    dacValidation_=visualLabel("","muted");dacValidation_->setWordWrap(true);
+    settingsLayout->addWidget(dacValidation_);dacValidation_->hide();
+
+    dacBramActions_=new QWidget;auto* loadActions=new QHBoxLayout(dacBramActions_);
+    loadActions->setContentsMargins(0,0,0,0);loadActions->setSpacing(6);
     dacLoadArm_=btn("Load && arm",tab,[this](){sendDacLoad(false);});
     dacLoadStart_=visualButton(btn("Load && start",tab,[this](){sendDacLoad(true);}),"primary");
-    for(auto* button:{dacLoadArm_,dacLoadStart_}){button->setMinimumHeight(36);button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);loadActions->addWidget(button,1);}
-    settingsLayout->addLayout(loadActions);
+    for(auto* button:{dacLoadArm_,dacLoadStart_}){
+        button->setMinimumHeight(36);button->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        loadActions->addWidget(button,1);
+    }
+    settingsLayout->addWidget(dacBramActions_);
+
+    ddrActions_=new QWidget;auto* ddrActionLayout=new QVBoxLayout(ddrActions_);
+    ddrActionLayout->setContentsMargins(0,0,0,0);ddrActionLayout->setSpacing(6);
+    ddrInfo_=visualLabel("Phase 2 V4 connection required","muted");ddrInfo_->setWordWrap(true);
+    ddrActionLayout->addWidget(ddrInfo_);
+    ddrUpload_=visualButton(btn("Upload && arm",tab,[this](){uploadDdr();}),"primary");
+    ddrUpload_->setMinimumHeight(36);ddrActionLayout->addWidget(ddrUpload_);
+    auto* ddrTools=new QHBoxLayout;ddrTools->setSpacing(6);
+    ddrQuery_=btn("Query channel",tab,[this](){queryDdr();});
+    // Explicit recovery is necessary for unknown hardware reservations after
+    // reconnect; the scheduler STOP uses extended STOP for known reservations.
+    ddrStop_=visualButton(btn("Recover / STOP",tab,[this](){stopDdr(dacSelection());}),"danger");
+    ddrStop_->setToolTip("Coordinated STOP selected, including unknown DDR reservations after reconnect.");
+    ddrTools->addWidget(ddrQuery_,1);ddrTools->addWidget(ddrStop_,1);
+    ddrActionLayout->addLayout(ddrTools);
+    ddrCancel_=btn("Cancel upload",tab,[this](){dacControl_.cancelDdrJob();refreshDdrPanel();});ddrCancel_->hide();
+    ddrActionLayout->addWidget(ddrCancel_);
+    ddrProgress_=new QProgressBar;ddrProgress_->hide();ddrActionLayout->addWidget(ddrProgress_);
+    ddrStatus_=visualLabel("","muted");ddrStatus_->setWordWrap(true);ddrActionLayout->addWidget(ddrStatus_);
+    settingsLayout->addWidget(ddrActions_);
     workspace->addWidget(settings,1,Qt::AlignTop);
     auto* previewPanel=new QGroupBox("Waveform preview");auto* previewLayout=new QVBoxLayout(previewPanel);
-    previewLayout->setSpacing(5);auto* zoomRow=new QHBoxLayout;zoomRow->addStretch();
-    zoomRow->addWidget(btn("Refit zoom",tab,[this](){dacPlot_->resetZoom();}));previewLayout->addLayout(zoomRow);
-    dacPlot_=new TraceWidget;dacPlot_->setMinimumHeight(210);previewLayout->addWidget(dacPlot_,1);
+    previewLayout->setSpacing(5);dacPreviewStack_=new QStackedWidget;
+    auto* bramPreview=new QWidget;auto* bramLayout=new QVBoxLayout(bramPreview);bramLayout->setContentsMargins(0,0,0,0);
+    auto* zoomRow=new QHBoxLayout;
+    auto* bramDots=new QCheckBox("Show sample dots");zoomRow->addWidget(bramDots);zoomRow->addStretch();
+    zoomRow->addWidget(btn("Refit zoom",tab,[this](){dacPlot_->resetZoom();}));bramLayout->addLayout(zoomRow);
+    dacPlot_=new TraceWidget;dacPlot_->setMinimumHeight(300);dacPlot_->setModifierWheelZoom(true);
+    connect(bramDots,&QCheckBox::toggled,dacPlot_,&TraceWidget::setSampleDots);
+    bramLayout->addWidget(dacPlot_,1);
+    dacPreviewStack_->addWidget(bramPreview);
+    ddrFilePreview_=new DdrFilePreview;dacPreviewStack_->addWidget(ddrFilePreview_);
+    ddrFilePreview_->onChanged([this](){refreshDdrPanel();});
+    previewLayout->addWidget(dacPreviewStack_,1);
     workspace->addWidget(previewPanel,2);layout->addLayout(workspace,1);
     auto* diagnosticPanel=visualPanel();auto* diagnosticLayout=new QVBoxLayout(diagnosticPanel);
     diagnosticLayout->setContentsMargins(8,5,8,5);
@@ -131,52 +217,39 @@ QWidget* MercuryGui::buildDac(){
         diagnosticBody->updateGeometry();diagnosticBody->parentWidget()->updateGeometry();
     });
     auto refreshed=[this](){refreshDac();};
-    for(auto* spin:{dacFreq_,dacAmp_,dacScale_,dacDuty_})
+    for(auto* spin:{dacFreq_,dacAmp_,dacOffset_,dacDuty_})
         connect(spin,QOverload<double>::of(&QDoubleSpinBox::valueChanged),this,[refreshed](double){refreshed();});
     connect(dacSamples_,QOverload<int>::of(&QSpinBox::valueChanged),this,[refreshed](int){refreshed();});
     connect(dacWave_,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[refreshed](int){refreshed();});
     connect(dacReset_,&QPushButton::toggled,this,[refreshed](bool){refreshed();});
+    connect(dacModes_,&QButtonGroup::idClicked,this,[this](int id){selectDacMode(DacMode(id));});
+    connect(dacEngine_,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[refreshed](int){refreshed();});
+    connect(ddrSamples_,QOverload<int>::of(&QSpinBox::valueChanged),this,[refreshed](int){refreshed();});
+    connect(ddrRate_,QOverload<double>::of(&QDoubleSpinBox::valueChanged),this,[refreshed](double){refreshed();});
+    connect(ddrAutoRate_,&QCheckBox::toggled,this,[refreshed](bool){refreshed();});
     updateDacSelection(true);return scroll;
 }
-QWidget* MercuryGui::buildDdrPanel(QWidget* parent){
-    auto* panel=visualPanel();auto* layout=new QVBoxLayout(panel);layout->setContentsMargins(10,8,10,8);
-    auto* toggle=new QPushButton("DDR waveform playback  +");toggle->setCheckable(true);layout->addWidget(toggle,0,Qt::AlignLeft);
-    ddrPanel_=new QWidget;auto* body=new QVBoxLayout(ddrPanel_);body->setContentsMargins(0,0,0,0);body->setSpacing(6);
-    ddrInfo_=visualLabel("Phase 2 V4 connection required","muted");ddrInfo_->setWordWrap(true);body->addWidget(ddrInfo_);
-    auto* fields=new QGridLayout;fields->setColumnStretch(1,1);fields->setColumnStretch(2,1);fields->setColumnStretch(3,1);
-    ddrSource_=new QComboBox;ddrSource_->addItems({"Generator shape (one cycle)","Raw codes file"});
-    ddrSamples_=new guitheme::NoWheelSpinBox;ddrSamples_->setRange(1,int(DdrMaxSamples));ddrSamples_->setValue(1000);
-    ddrRate_=dbl(10000,0.023284,625000,6);ddrRate_->setSingleStep(1000);
-    ddrLoop_=new QCheckBox("Loop until STOP");
-    fields->addWidget(fieldCard("Source",ddrSource_),0,0);
-    fields->addWidget(fieldCard("Samples / cycle",ddrSamples_),0,1);
-    fields->addWidget(fieldCard("Sample rate (S/s)",ddrRate_),0,2);
-    fields->addWidget(ddrLoop_,0,3,Qt::AlignVCenter);
-    ddrFile_=new QLineEdit;ddrFile_->setReadOnly(true);ddrFile_->setPlaceholderText("Raw unsigned 16-bit codes, comma or whitespace separated");
-    ddrBrowse_=btn("Browse...",parent,[this](){
-        const auto path=QFileDialog::getOpenFileName(this,"Open raw DAC waveform",{},"Waveforms (*.csv *.txt);;All files (*)");
-        if(!path.isEmpty())ddrFile_->setText(path);
-        refreshDdrPanel();
-    });
-    fields->addWidget(ddrFile_,1,0,1,3);fields->addWidget(ddrBrowse_,1,3);body->addLayout(fields);
-    auto* actions=new QHBoxLayout;
-    ddrUpload_=visualButton(btn("Upload && arm",parent,[this](){uploadDdr();}),"primary");
-    ddrQuery_=btn("Query channel",parent,[this](){queryDdr();});
-    ddrStop_=visualButton(btn("Coordinated STOP selected",parent,[this](){stopDdr(dacSelection());}),"danger");
-    ddrCancel_=btn("Cancel upload",parent,[this](){dacControl_.cancelDdrJob();refreshDdrPanel();});
-    for(auto* button:{ddrUpload_,ddrQuery_,ddrStop_,ddrCancel_})actions->addWidget(button);
-    body->addLayout(actions);
-    ddrProgress_=new QProgressBar;ddrProgress_->hide();body->addWidget(ddrProgress_);
-    ddrStatus_=visualLabel("Select one channel to upload/query. Use scheduler Start selected after upload.","muted");
-    ddrStatus_->setWordWrap(true);body->addWidget(ddrStatus_);
-    layout->addWidget(ddrPanel_);ddrPanel_->hide();
-    connect(toggle,&QPushButton::toggled,ddrPanel_,[this,toggle](bool on){
-        ddrPanel_->setVisible(on);toggle->setText(on?"DDR waveform playback  -":"DDR waveform playback  +");refreshDdrPanel();
-    });
-    connect(ddrSource_,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int){refreshDdrPanel();});
-    connect(ddrSamples_,QOverload<int>::of(&QSpinBox::valueChanged),this,[this](int){refreshDdrPanel();});
-    connect(ddrRate_,QOverload<double>::of(&QDoubleSpinBox::valueChanged),this,[this](double){refreshDdrPanel();});
-    return panel;
+void MercuryGui::selectDacMode(DacMode mode){
+    if(mode!=dacMode_){
+        auto& old=ddrDrafts_[std::size_t(dacMode_)];
+        old={ddrFile_->text(),ddrRate_->value(),ddrLoop_->isChecked()};
+        dacMode_=mode;
+        const auto& draft=ddrDrafts_[std::size_t(mode)];
+        const QSignalBlocker rateBlock(ddrRate_),loopBlock(ddrLoop_);
+        ddrFile_->setText(draft.path);ddrFile_->setToolTip(draft.path);
+        ddrRate_->setValue(draft.rate);ddrLoop_->setChecked(draft.loop);
+    }
+    dacModes_->button(int(mode))->setChecked(true);
+    refreshDac();
+}
+void MercuryGui::useDesignedWaveform(std::shared_ptr<const DdrPreviewData> data){
+    if(!data)throw std::invalid_argument("Generate a valid waveform first");
+    if(dacControl_.busy()||dacControl_.ddrBusy()||dacControl_.state().starting||dacControl_.state().stopping||session_.experimentRunning())
+        throw std::runtime_error("Wait for the current DAC operation or experiment to finish");
+    // Install an immutable draft only. Existing upload/arm/start checks own hardware execution.
+    designedWaveform_=std::move(data);
+    selectDacMode(DacMode::Designed);
+    tabs_->setCurrentIndex(dacTab_);
 }
 void MercuryGui::requireDdrAvailable()const{
     session_.requireManualOperation();
@@ -189,25 +262,17 @@ void MercuryGui::uploadDdr(){
         const auto mask=dacSelection();if(bitCount(mask)!=1)throw std::runtime_error("Select exactly one output per DDR upload");
         if(system_.ddrReservedMask()&mask)throw std::runtime_error("Use coordinated STOP to release the selected waveform first");
         const auto config=dacEditorConfig();
-        const auto period=ddrPeriodForRate(ddrRate_->value());
-        DacController::DdrSource source;
-        if(ddrSource_->currentIndex()==0){
-            validateDacShape(config.waveform,config.amplitudeV,config.fullScaleV,config.dutyPct);
-            const auto count=std::size_t(ddrSamples_->value());
-            source=[config,count](DdrPlayback::Cancel cancel){
-                return generateDdrSamples(config.waveform,count,config.amplitudeV,config.fullScaleV,config.dutyPct,std::move(cancel));
-            };
-        }else{
-            if(ddrFile_->text().isEmpty())throw std::runtime_error("Choose a raw waveform file");
-            const auto path=std::filesystem::u8path(ddrFile_->text().toUtf8().constData());
-            source=[path](DdrPlayback::Cancel cancel){return readDdrSamples(path,std::move(cancel));};
-        }
+        if(!dacDdrMode())throw std::runtime_error("Select a DDR waveform first");
+        refreshDdrPreview();
+        const auto prepared=ddrFilePreview_->prepared();
+        if(!prepared)throw std::runtime_error("Wait for a valid waveform preview before uploading");
+        DacController::SharedDdrSource source=[prepared](DdrPlayback::Cancel){return prepared;};
         const auto activity=dacControl_.activity();
         if(!activity.dac||(*activity.dac&mask)){
             if(QMessageBox::question(this,"Replace waveform?","Loading may interrupt an active or unknown output. Proceed?",
                                     QMessageBox::Yes|QMessageBox::Cancel,QMessageBox::Cancel)!=QMessageBox::Yes)return;
         }
-        dacControl_.uploadDdrAsync(config.dac,config.channel,period,ddrLoop_->isChecked(),std::move(source));
+        dacControl_.uploadDdrAsync(config.dac,config.channel,ddrLoop_->isChecked(),std::move(source));
         refreshDacController();refreshDacDashboard();
     }catch(const std::exception& e){errorBox(this,errorString(e));}
 }
@@ -224,31 +289,81 @@ void MercuryGui::stopDdr(std::uint32_t mask){
         refreshDacController();refreshDacDashboard();
     }catch(const std::exception& e){errorBox(this,errorString(e));}
 }
+void MercuryGui::refreshDdrPreview(bool reload){
+    if(!ddrFilePreview_||!dacPreviewStack_)return;
+    const bool ddr=dacDdrMode(),generated=dacMode_==DacMode::Periodic;
+    dacPreviewStack_->setCurrentIndex(ddr?1:0);
+    if(dacMode_==DacMode::Designed){
+        if(!designedWaveform_){ddrFilePreview_->clear("Create a waveform in Waveform Designer and choose Use in DAC Scheduler.");return;}
+        DdrFilePreview::Request request;request.scale=GuiDacFullScaleV;request.designed=designedWaveform_;
+        ddrFilePreview_->request(std::move(request),reload);return;
+    }
+    if(!ddr||(!generated&&ddrFile_->text().isEmpty())){ddrFilePreview_->clear();return;}
+    try{
+        const auto period=ddrPeriodForRate(ddrRate_->value());
+        DdrFilePreview::Request request;
+        request.scale=GuiDacFullScaleV;
+        if(generated){
+            const auto config=dacEditorConfig();
+            validateDacShape(config.waveform,config.amplitudeV,config.fullScaleV,config.dutyPct,config.offsetV);
+            request.cycle=DdrFilePreview::Cycle{config.waveform,std::size_t(ddrSamples_->value()),
+                config.amplitudeV,config.offsetV,config.dutyPct};
+            request.period=period;
+        }else{
+            request.path=std::filesystem::u8path(ddrFile_->text().toUtf8().constData());
+            request.timestamped=dacMode_==DacMode::Csv;
+            if(request.timestamped&&ddrAutoRate_->isChecked())request.fallbackPeriod=period;
+            else request.period=period;
+        }
+        ddrFilePreview_->request(std::move(request),reload);
+    }catch(const std::exception& e){ddrFilePreview_->clear(errorString(e));}
+}
 void MercuryGui::refreshDdrPanel(){
     if(!ddrPanel_)return;
+    const bool ddr=dacDdrMode(),generated=dacMode_==DacMode::Periodic,timestamped=dacMode_==DacMode::Csv,designed=dacMode_==DacMode::Designed;
+    dacPeriodicFields_->setVisible(generated);
+    dacBramFields_->setVisible(!ddr);
+    dacDutyField_->setVisible(generated&&dacWave_->currentIndex()==int(Wave::Pulse));
+    dacConfigSummary_->setVisible(!ddr);
+    dacBramActions_->setVisible(!ddr);
+    ddrPanel_->setVisible(ddr);ddrActions_->setVisible(ddr);
+    ddrSamplesField_->setVisible(generated);
+    ddrRateField_->setVisible(!designed);
+    ddrAutoRate_->setVisible(timestamped);
+    ddrFileRow_->setVisible(!generated&&!designed);
+    ddrFile_->setPlaceholderText(timestamped?"time_s,voltage_v CSV":"Unsigned 16-bit codes");
+    refreshDdrPreview();
+    if(!ddr)return;
     const auto selected=dacSelection(),reserved=system_.ddrReservedMask(),startable=system_.ddrStartableMask();
     const bool single=bitCount(selected)==1;
-    const bool running=dacControl_.ddrBusy(),idle=!dacControl_.busy()&&!session_.experimentRunning();
+    const bool running=dacControl_.ddrBusy(),idle=!dacControl_.busy()&&!session_.experimentRunning()&&
+        !dacControl_.state().starting&&!dacControl_.state().stopping;
     const bool capable=ddrAvailable();
-    const bool generated=ddrSource_->currentIndex()==0;
-    bool validRate=false;QString info;
-    if(!system_.supportsDdrPlayback())info="DDR playback requires a verified V4 UDP connection.";
-    else if(!activeLocalPort_)info="Set a fixed local UDP port (e.g. 5002) in Board Connection, then reconnect. Firmware locks the endpoint until reboot.";
-    else info=QString("Phase 2 V4 | Client UDP port %1 | Shared DDR pool 512 MiB").arg(activeLocalPort_);
+    QString info;
+    if(!system_.supportsDdrPlayback())info="DDR requires a verified V4 UDP connection.";
+    else if(!activeLocalPort_)info="Set a fixed local UDP port (e.g. 5002) in Board Connection and reconnect.";
     try{
-        const auto ticks=ddrPeriodForRate(ddrRate_->value());const auto rate=double(DdrDacClockHz)/ticks;validRate=true;
-        info+=QString("\n%1 ticks / sample | Nominal %2 S/s").arg(ticks).arg(rate,0,'g',8);
-        if(generated)info+=QString(" | Cycle %1 s (%2 Hz). Uses BRAM editor shape, amplitude, scale and duty only.")
-            .arg(ddrSamples_->value()/rate,0,'g',6).arg(rate/ddrSamples_->value(),0,'g',6);
+        if(designed){
+            if(!info.isEmpty())info+="\n";
+            if(designedWaveform_)info+=QString("Designed waveform: %1 samples | %2 S/s | %3 s")
+                .arg(qulonglong(designedWaveform_->waveform.samples.size()))
+                .arg(double(DdrDacClockHz)/designedWaveform_->waveform.period,0,'g',8)
+                .arg(designedWaveform_->duration(),0,'g',8);
+            else info+="Create a waveform in Waveform Designer.";
+        }else{
+            const auto ticks=ddrPeriodForRate(ddrRate_->value());const auto rate=double(DdrDacClockHz)/ticks;
+            if(!info.isEmpty())info+="\n";
+            if(generated)info+=QString("Cycle %1 s (%2 Hz)").arg(ddrSamples_->value()/rate,0,'g',6).arg(rate/ddrSamples_->value(),0,'g',6);
+            else if(timestamped)info+=ddrAutoRate_->isChecked()?"Irregular timestamps use the entered rate.":"Linear interpolation at the entered rate.";
+            else info+=QString("Nominal %1 S/s").arg(rate,0,'g',8);
+        }
     }catch(const std::exception&){info+=" | Sample rate outside supported range.";}
-    ddrInfo_->setText(info);
-    ddrSource_->setEnabled(idle);ddrSamples_->setEnabled(idle&&generated);ddrRate_->setEnabled(idle);
-    ddrLoop_->setEnabled(idle);ddrFile_->setEnabled(!generated&&idle);ddrBrowse_->setEnabled(!generated&&idle);
-    ddrUpload_->setEnabled(capable&&idle&&single&&!(reserved&selected)&&validRate&&(generated||!ddrFile_->text().isEmpty()));
+    if(ddrInfo_->text()!=info)ddrInfo_->setText(info);
+    ddrUpload_->setEnabled(capable&&idle&&single&&!(reserved&selected)&&bool(ddrFilePreview_->prepared()));
     ddrQuery_->setEnabled(capable&&idle&&single);
     ddrStop_->setEnabled(capable&&!running&&selected&&!session_.experimentRunning());
     const auto progress=dacControl_.ddrProgress();
-    ddrCancel_->setEnabled(running&&progress.upload&&!progress.cancelRequested);
+    ddrCancel_->setVisible(running&&progress.upload);ddrCancel_->setEnabled(running&&progress.upload&&!progress.cancelRequested);
     ddrProgress_->setVisible(running);
     if(running){
         ddrProgress_->setRange(0,progress.total?int(progress.total):0);
@@ -261,7 +376,9 @@ void MercuryGui::refreshDdrPanel(){
         unsigned index=0;while(!(selected&(1u<<index)))++index;
         const auto& state=dacControl_.state();
         if(const auto& upload=state.ddrUploads[index]){
-            detail+=QString("\nConfirmed upload: %1 samples | %2 ticks | %3").arg(upload->samples).arg(upload->period).arg(upload->loop?"Loop":"Once");
+            detail+=QString("\nConfirmed upload: %1 samples | %2 ticks | %3 S/s | %4 s | %5")
+                .arg(upload->samples).arg(upload->period).arg(double(DdrDacClockHz)/upload->period,0,'g',8)
+                .arg(double(upload->samples)*upload->period/DdrDacClockHz,0,'g',8).arg(upload->loop?"Loop":"Once");
         }
         if(const auto& query=state.ddrStatus[index]){
             const auto& r=*query;
@@ -271,13 +388,13 @@ void MercuryGui::refreshDdrPanel(){
             if(r.timestampValid())detail+=QString(" | Last LDAC tick %1").arg(qulonglong(r.timestamp));
         }
     }
-    ddrStatus_->setText(detail);
+    if(ddrStatus_->text()!=detail)ddrStatus_->setText(detail);
 }
 namespace {
 QString dacOutputName(unsigned i){return QString("DAC%1/%2").arg(i/8+1).arg(QChar(char('A'+i%8)));}
 bool sameDacWaveform(const DacConfig& a,const DacConfig& b){
     return a.waveform==b.waveform&&a.samples==b.samples&&a.frequencyHz==b.frequencyHz&&a.amplitudeV==b.amplitudeV&&
-        a.fullScaleV==b.fullScaleV&&a.clockHz==b.clockHz&&a.dutyPct==b.dutyPct&&a.resetPhase==b.resetPhase;
+        a.offsetV==b.offsetV&&a.fullScaleV==b.fullScaleV&&a.clockHz==b.clockHz&&a.dutyPct==b.dutyPct&&a.resetPhase==b.resetPhase;
 }
 }
 std::uint32_t MercuryGui::dacSelection()const{
@@ -296,12 +413,13 @@ DacConfig MercuryGui::dacEditorConfig()const{
     for(unsigned i=0;i<32;++i)if((selected>>i)&1u){config.dac=int(i/8)+1;config.channel=int(i%8);break;}
     config.waveform=static_cast<Wave>(dacWave_->currentIndex());config.samples=dacSamples_->value();
     config.clockHz=100000000.0; // Fixed 100 MHz FPGA scheduler clock.
-    config.frequencyHz=dacFreq_->value();config.amplitudeV=dacAmp_->value();
-    config.fullScaleV=dacScale_->value();config.dutyPct=dacDuty_->value();
+    config.frequencyHz=dacFreq_->value();config.amplitudeV=dacAmp_->value();config.offsetV=dacOffset_->value();
+    config.fullScaleV=GuiDacFullScaleV;config.dutyPct=dacDuty_->value();
     config.autoStart=false;config.armOnly=true;config.resetPhase=dacReset_->isChecked();
     return config;
 }
 DacConfig MercuryGui::dacConfig()const{
+    if(dacDdrMode())throw std::runtime_error("Current experiments require Periodic / BRAM waveform settings");
     if(bitCount(dacSelection())!=1)throw std::runtime_error("Select exactly one DAC channel for the current experiment");
     return dacEditorConfig();
 }
@@ -315,17 +433,17 @@ void MercuryGui::updateDacSelection(bool restore){
             ++known;if(!first)first=&*dacControl_.state().loaded[i];else if(!sameDacWaveform(*first,*dacControl_.state().loaded[i]))mixed=true;
         }
     }
-    if(restore&&first){
-        const QSignalBlocker b1(dacWave_),b2(dacSamples_),b3(dacFreq_),b4(dacAmp_),b5(dacScale_),b6(dacDuty_),b7(dacReset_);
+    if(restore&&first&&first->fullScaleV==GuiDacFullScaleV){
+        const QSignalBlocker b1(dacWave_),b2(dacSamples_),b3(dacFreq_),b4(dacAmp_),b5(dacDuty_),b6(dacReset_),b7(dacOffset_);
         dacWave_->setCurrentIndex(int(first->waveform));dacSamples_->setValue(first->samples);
-        dacFreq_->setValue(first->frequencyHz);dacAmp_->setValue(first->amplitudeV);
-        dacScale_->setValue(first->fullScaleV);
+        dacFreq_->setValue(first->frequencyHz);dacAmp_->setValue(first->amplitudeV);dacOffset_->setValue(first->offsetV);
         dacDuty_->setValue(first->dutyPct);dacReset_->setChecked(first->resetPhase);
     }
     dacSelectionSummary_->setText(count?QString("%1 selected | ").arg(count)+names.join(", ")+(count>6?" ...":""):QString("No channels selected"));
     QString detail;
     if(!count)detail="Select channels above to configure.";
     else if(!known)detail="No locally acknowledged loads. Current fields are an editable template.";
+    else if(first&&first->fullScaleV!=GuiDacFullScaleV)detail="Remembered load uses a different DAC scale. Current fields are an editable template.";
     else if(mixed||known!=count)detail="Mixed or unknown loaded settings. Fields are a common editable template.";
     else detail="Loaded settings are remembered locally. Edit fields to prepare a new load.";
     if(count){
@@ -338,22 +456,28 @@ void MercuryGui::updateDacSelection(bool restore){
 }
 void MercuryGui::refreshDac(){
     if(!dacPlot_)return;
-    if(!dacSelection()){
-        dacDraftValid_=false;dacPreview_->setPlainText("Select at least one channel.");dacPlot_->clear();
+    dacValidation_->hide();
+    if(dacDdrMode()){
+        dacDraftValid_=false;dacPreview_->setPlainText("DDR uses the prepared waveform buffer, not a BRAM load packet.");
         refreshDacDashboard();return;
     }
     try{
         const auto config=dacEditorConfig();const auto preview=system_.previewDac(config);
         const auto n=config.samples;const auto clock=config.clockHz;const auto period=preview.period;
-        dacPreview_->setPlainText(fromHex(preview.packet)+QString("\nArm-only example packet for first selected output | PERIOD=%1 ticks | actual f=%2 Hz | samples=%3")
+        if(!dacSelection())dacPreview_->setPlainText("Select at least one channel for packet preview.");
+        else dacPreview_->setPlainText(fromHex(preview.packet)+QString("\nArm-only example packet for first selected output | PERIOD=%1 ticks | actual f=%2 Hz | samples=%3")
             .arg(period).arg(clock/double(period*n),0,'g',10).arg(n));
         std::vector<QPointF> points;points.reserve(preview.samples.size());
         for(std::size_t i=0;i<preview.samples.size();++i)
             points.emplace_back(double(i)*period/clock,double(preview.samples[i])*config.fullScaleV/65535.);
         dacPlot_->setXY(std::move(points),config.fullScaleV,QString("%1 | %2 target(s) | actual f=%3 Hz")
-            .arg(dacWave_->currentText()).arg(bitCount(dacSelection())).arg(clock/double(period*n),0,'g',10),"Waveform time (s)");
-        dacDraftValid_=true;
-    }catch(const std::exception& e){dacDraftValid_=false;dacPreview_->setPlainText("Invalid DAC settings: "+errorString(e));dacPlot_->clear();}
+            .arg(dacWave_->currentText()).arg(bitCount(dacSelection())).arg(clock/double(period*n),0,'g',10),"Waveform time (s)",true);
+        dacPlot_->resetZoom();dacDraftValid_=dacSelection()!=0;
+    }catch(const std::exception& e){
+        dacDraftValid_=false;dacPreview_->setPlainText("Invalid DAC settings: "+errorString(e));dacPlot_->clear();
+        dacPlot_->setXY({},GuiDacFullScaleV,"Invalid waveform settings","Waveform time (s)");
+        dacValidation_->setText(errorString(e));dacValidation_->show();
+    }
     refreshDacDashboard();
 }
 void MercuryGui::refreshDacDashboard(){
@@ -393,8 +517,9 @@ void MercuryGui::refreshDacDashboard(){
     const auto pill=accentPillStyle(theme,known?theme.green():theme.orange());
     if(dacActivitySummary_->styleSheet()!=pill)dacActivitySummary_->setStyleSheet(pill);
     const bool pending=dacControl_.state().starting||dacControl_.state().stopping;
-    dacEditor_->setEnabled(selected&&!busy&&!pending&&!session_.experimentRunning());
-    const bool bramLoad=ready&&dacDraftValid_&&!(selected&reserved)&&!busy&&!pending&&!session_.experimentRunning();
+    const bool editable=!busy&&!pending&&!session_.experimentRunning();
+    dacEditor_->setEnabled(editable);dacModeSelector_->setEnabled(editable);
+    const bool bramLoad=ready&&!dacDdrMode()&&dacDraftValid_&&!(selected&reserved)&&!busy&&!pending&&!session_.experimentRunning();
     dacLoadArm_->setEnabled(bramLoad);dacLoadStart_->setEnabled(bramLoad);
     dacStartSelected_->setEnabled(ready&&(allLoaded||(allDdr&&ddrAvailable()))&&!busy&&!pending&&!session_.experimentRunning());
     dacStopSelected_->setEnabled(ready&&selected&&!dacControl_.ddrBusy()&&!session_.experimentRunning()&&(!(selected&reserved)||ddrAvailable()));
@@ -413,7 +538,7 @@ void MercuryGui::resetDacUi(){
 void MercuryGui::sendDacLoad(bool start){
     try{
         const auto selected=dacSelection();
-        if(!selected||dacControl_.busy())return;
+        if(!selected||dacControl_.busy()||dacDdrMode())return;
         if(selected&system_.ddrReservedMask())throw std::runtime_error("Release DDR reservations before BRAM loading");
         if(!dacControl_.ready())throw std::runtime_error("Verified UDP connection required");
         auto config=dacEditorConfig();(void)system_.previewDac(config);

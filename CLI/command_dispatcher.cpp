@@ -83,6 +83,7 @@ void usage(){
              <<"  adc start SIGNAL... | adc stop SIGNAL... | adc stop-all | adc status\n"
              <<"  adc rate ADC HZ|default       Phase 2 target samples/s per enabled channel\n"
              <<"  dac upload DAC CHANNEL PERIOD_TICKS FILE [once|loop]\n"
+             <<"  dac upload-volts DAC CHANNEL RATE_HZ|auto FULL_SCALE_V FILE [once|loop]\n"
              <<"  dac start DAC MASK | dac stop DAC MASK | dac status DAC CHANNEL\n"
              <<"DDR: use a fixed --local-port; firmware locks the client endpoint until reboot.\n"
              <<"SIGNAL: voltage_generator.vb_dc, ADC1:6, or ADC CHANNEL (e.g. 1 6).\n"
@@ -272,7 +273,7 @@ int CommandDispatcher::runExperiment(const std::string& action,const std::string
     if(action=="preview"){
         const auto& d=recipe.plan.dac;const auto period=dacPeriod(d.clockHz,d.frequencyHz,d.samples);
         std::cout<<"DAC "<<d.dac<<" channel "<<d.channel<<" | "<<experimentjson::waveName(d.waveform).toStdString()
-                 <<" | actual "<<d.clockHz/(double(period)*d.samples)<<" Hz | "<<d.amplitudeV<<" V\n";
+                 <<" | actual "<<d.clockHz/(double(period)*d.samples)<<" Hz | "<<d.amplitudeV<<" V amplitude | "<<d.offsetV<<" V offset\n";
         std::cout<<QJsonDocument(experimentjson::acquisition(recipe.plan.selection,recipe.scale)).toJson().toStdString();
         std::cout<<"Output directory: "<<recipe.outputDirectory.u8string()<<'\n';
     }
@@ -325,13 +326,16 @@ int CommandDispatcher::execute(const Arguments& args){
     }
     if(command=="dac"){
         if(!interactive_)throw std::invalid_argument("DDR DAC commands require a persistent shell");
-        if(args.size()<2)throw std::invalid_argument("Use dac upload|start|status|stop");
+        if(args.size()<2)throw std::invalid_argument("Use dac upload|upload-volts|start|status|stop");
         const auto& action=args[1];
         if(action=="upload"){
             if(args.size()!=6&&args.size()!=7)throw std::invalid_argument("Usage: dac upload DAC CHANNEL PERIOD_TICKS FILE [once|loop]");
             if(args.size()==7&&args[6]!="once"&&args[6]!="loop")throw std::invalid_argument("Expected once or loop");
+        }else if(action=="upload-volts"){
+            if(args.size()!=7&&args.size()!=8)throw std::invalid_argument("Usage: dac upload-volts DAC CHANNEL RATE_HZ|auto FULL_SCALE_V FILE [once|loop]");
+            if(args.size()==8&&args[7]!="once"&&args[7]!="loop")throw std::invalid_argument("Expected once or loop");
         }else if(action=="start"||action=="status"||action=="stop")requireCount(args,4,"dac start|stop DAC MASK or dac status DAC CHANNEL");
-        else throw std::invalid_argument("Use dac upload|start|status|stop");
+        else throw std::invalid_argument("Use dac upload|upload-volts|start|status|stop");
         const int dac=int(number(args[2],4));if(!dac)throw std::invalid_argument("DAC number must be 1..4");
         ensureConnected();session_.requireManualOperation();
         if(!settings_.localPort)throw std::runtime_error("Reconnect using spikeulike_cli --local-port PORT shell before DDR commands; firmware locks the endpoint until reboot");
@@ -345,6 +349,21 @@ int CommandDispatcher::execute(const Arguments& args){
             const auto r=control.uploadDdr(dac,channel,period,samples,args.size()==7&&args[6]=="loop",[]{return interrupted!=0;});
             std::cout<<"DAC"<<dac<<" CH"<<channel<<": "<<r.total<<" samples uploaded, CRC and descriptor accepted; armed, not started. "
                      <<"Sample rate "<<double(DdrDacClockHz)/period<<" S/s.\n";
+        }else if(action=="upload-volts"){
+            const int channel=int(number(args[3],7));
+            const auto positive=[](const std::string& value){
+                std::size_t end=0;const auto n=std::stod(value,&end);
+                if(end!=value.size()||!std::isfinite(n)||n<=0)throw std::invalid_argument("Expected positive value: "+value);
+                return n;
+            };
+            std::optional<std::uint32_t> period;
+            if(args[4]!="auto")period=ddrPeriodForRate(positive(args[4]));
+            const auto scale=positive(args[5]);
+            const auto cancel=[]{return interrupted!=0;};
+            const auto prepared=readTimestampedDdrSamples(std::filesystem::u8path(args[6]),scale,period,cancel);
+            const auto r=control.uploadDdr(dac,channel,prepared.period,prepared.samples,args.size()==8&&args[7]=="loop",cancel);
+            std::cout<<"DAC"<<dac<<" CH"<<channel<<": "<<r.total<<" samples uploaded, CRC and descriptor accepted; armed, not started. "
+                     <<"Sample rate "<<double(DdrDacClockHz)/prepared.period<<" S/s.\n";
         }else if(action=="status"){
             const int channel=int(number(args[3],7));printDdrStatus(dac,channel,control.queryDdr(dac,channel));
         }else{

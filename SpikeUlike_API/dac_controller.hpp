@@ -1,5 +1,6 @@
 #pragma once
 #include "spikeulike.hpp"
+#include "ddr_samples.hpp"
 #include <chrono>
 #include <deque>
 #include <optional>
@@ -37,6 +38,8 @@ public:
         std::uint64_t revision=0;
     };
     using DdrSource=std::function<std::vector<std::uint16_t>(DdrPlayback::Cancel)>;
+    using PreparedDdrSource=std::function<PreparedDdrSamples(DdrPlayback::Cancel)>;
+    using SharedDdrSource=std::function<std::shared_ptr<const PreparedDdrSamples>(DdrPlayback::Cancel)>;
     struct DdrProgress {bool upload=false,cancelRequested=false;std::uint32_t received=0,total=0;};
 private:
     struct Job {DacConfig config; Byte mask=0; bool load=false;};
@@ -236,12 +239,23 @@ public:
     // GUI-facing operations use the existing blocking API on one background
     // task. Only the application thread mutates controller state.
     void uploadDdrAsync(int dac,int ch,std::uint32_t period,bool loop,DdrSource source){
+        uploadDdrAsync(dac,ch,loop,[period,source=std::move(source)](DdrPlayback::Cancel cancel){
+            return PreparedDdrSamples{period,source(std::move(cancel))};
+        });
+    }
+    void uploadDdrAsync(int dac,int ch,bool loop,PreparedDdrSource source){
+        uploadDdrAsync(dac,ch,loop,SharedDdrSource([source=std::move(source)](DdrPlayback::Cancel cancel){
+            return std::make_shared<const PreparedDdrSamples>(source(std::move(cancel)));
+        }));
+    }
+    void uploadDdrAsync(int dac,int ch,bool loop,SharedDdrSource source){
         const auto bit=groupMask(dac,ddrChannelMask(ch));
         if(system_.ddrReservedMask()&bit)throw std::runtime_error("Use coordinated DDR STOP before replacing a reserved waveform");
-        beginDdrJob(true,"Preparing DDR waveform...",[dac,ch,period,loop,source=std::move(source)](auto& system,auto& progress,const auto& check,auto& result){
+        beginDdrJob(true,"Preparing DDR waveform...",[dac,ch,loop,source=std::move(source)](auto& system,auto& progress,const auto& check,auto& result){
             const auto canceled=[&]{return progress.cancel.load();};
-            auto samples=source(canceled);check();
-            result.replies.push_back(system.uploadDdrWaveform(dac,ch,period,samples,loop,canceled,
+            auto prepared=source(canceled);check();
+            if(!prepared)throw std::runtime_error("No prepared DDR waveform");
+            result.replies.push_back(system.uploadDdrWaveform(dac,ch,prepared->period,prepared->samples,loop,canceled,
                 [&](std::uint32_t received,std::uint32_t total){progress.total.store(total);progress.received.store(received);}));
         });
         invalidate(bit);state_.ddrUploads[8*(dac-1)+ch].reset();state_.ddrStatus[8*(dac-1)+ch].reset();

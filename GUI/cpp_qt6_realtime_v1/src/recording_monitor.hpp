@@ -118,7 +118,7 @@ public:
         gridControls->setSizePolicy(QSizePolicy::Minimum,QSizePolicy::Fixed);controls_->addCompactAccessory(gridControls);
         box->addWidget(controls_);
         notice_=new ReplayElidedLabel("FPGA telemetry time | Display controls do not affect recording",850);
-        notice_->setToolTip("Common FPGA telemetry time relative to earliest accepted record; not physical acquisition timing. Display reduction does not change the file.");
+        notice_->setToolTip("Common FPGA time relative to earliest accepted record. V4 ADC timestamps mark conversion start; legacy timestamps mark telemetry time. Display reduction does not change the file.");
         box->addWidget(notice_);root->addWidget(panel);
         scroll_=new QScrollArea;scroll_->setWidgetResizable(true);auto* body=new QWidget;plots_=new QGridLayout(body);
         plots_->setContentsMargins(2,1,3,2);plots_->setSpacing(6);
@@ -129,7 +129,10 @@ public:
         connect(columns_,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int){
             preferences_.setValue("columns",columns_->currentData());arrangePlots();refresh(scale_,true);
         });
-        controls_->onSettingsChange(this,[this](){resetViews();finalDrawn_=false;if(!controls_->pause->isChecked())refresh(scale_,true);});
+        controls_->onSettingsChange(this,[this](){
+            for(auto* trace:traces_)if(trace)trace->setSampleDots(controls_->settings().sampleDots);
+            resetViews();finalDrawn_=false;if(!controls_->pause->isChecked())refresh(scale_,true);
+        });
         connect(controls_->pause,&QCheckBox::toggled,this,[this](bool on){if(!on){resetViews();finalDrawn_=false;refresh(scale_,true);}});
         clock_.start();
     }
@@ -167,7 +170,9 @@ public:
                 if(data.rawHistoryLimited)detail+=" | Older raw history unavailable";
                 if(data.historyRetentionLimited)detail+=" | Older preview history unavailable";
                 if(counts_[idx]->text()!=detail){counts_[idx]->setText(detail);counts_[idx]->setToolTip(detail);}
-                trace->setTrace(data.samples,scale_,adcSignalName(adc,ch),{},settings.autoY,&data,false);
+                trace->setSampleDots(settings.sampleDots);
+                trace->setTrace(data.samples,scale_,adcSignalName(adc,ch),{},settings.autoY,&data,false,
+                                settings.reduction()==DisplayReduction::Raw);
             }
             if(raster_&&raster_->acceptsLiveData()){
                 auto data=system_.recordingPreviewEvents(end,seconds);

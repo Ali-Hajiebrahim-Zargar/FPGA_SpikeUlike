@@ -1,4 +1,10 @@
-> Current Phase 2 release (December 17, 2026):
+> **December 22, 2026 release**
+>
+> Updated Windows GUI with Waveform Designer, DDR integration, CSV tools and vector PDF export.
+> All 29 automated tests passed. Physical operation confirmed by the operator.
+> FPGA SPI 5 MHz and Cortex-A53 firmware are unchanged.
+
+> Current Phase 2 release (December 22, 2026):
 > Windows x64 GUI build and automated tests passed.
 > The GUI uses UDP and the corrected 5 MHz ADC firmware.
 > Minimum ADC conversion period: 338 ticks.

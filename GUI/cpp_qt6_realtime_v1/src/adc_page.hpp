@@ -86,7 +86,7 @@ public:
 private:
     void clearChannelViews(int ch);
     void bindDisplayControls(AdcDisplayControls* controls,TraceWidget* plot,int channel);
-    void syncDisplaySettings(int channel,AdcDisplayControls* origin);
+    void syncDisplaySettings(int channel,AdcDisplayControls* origin,bool dotsOnly=false);
     void setCombo();
     void updateEmbeddedLayout();
     void invalidatePlots(){lastDrawFrames_=std::numeric_limits<std::uint64_t>::max();}

@@ -9,4 +9,9 @@ The DAC scheduler matrix is the only output selector. Click any active or inacti
 - A fresh scheduler active-mask observation confirms active/inactive state, not the analog output voltage or waveform memory contents. The dashboard reads register 0xC4 at a bounded 5 Hz while the DAC tab is visible or a transition is pending. A missing readback is shown as unconfirmed; retry STOP if needed.
 - Reconnection retains locally remembered waveform parameters but invalidates current-connection load acknowledgements. Reload before START. Loading over active/unknown outputs and applying a common waveform to several outputs require confirmation.
 
+Periodic waveforms use amplitude as the voltage excursion above Offset (V),
+which defaults to zero. The waveform range is offset to offset + amplitude;
+loads are rejected if either is negative or the sum exceeds the configured DAC
+full scale (fixed at 1.8 V in the GUI). This also applies to the DDR generator, not imported raw codes.
+
 Advanced settings and diagnostics are collapsed by default. The GUI and experiment controller now share the application-thread DacController in SpikeUlike_API. One instance is used per frontend; the GUI suspends manual batch ticking while the experiment runs. The CLI creates its own instance for its exclusive connection. The Experiment controller still requires exactly one DAC cell selected, uses the current editor draft, and retains its own stimulation deadlines, command timeouts, echo-plus-fresh-readback verification and bounded STOP retries. Experiment loads do not become manual load acknowledgements. Manual grouped STOP retains readback-only confirmation. No new timers, workers, firmware or packet formats are introduced.

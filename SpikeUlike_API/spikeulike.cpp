@@ -24,7 +24,7 @@ std::size_t channelIndex(int channel){
 DacPreview waveform(const DacConfig& config){
     DacPreview result;
     result.period=dacPeriod(config.clockHz,config.frequencyHz,config.samples);
-    result.samples=dacWaveform(config.waveform,config.samples,config.amplitudeV,config.fullScaleV,config.dutyPct);
+    result.samples=dacWaveform(config.waveform,config.samples,config.amplitudeV,config.fullScaleV,config.dutyPct,config.offsetV);
     result.flags=Byte((config.autoStart?1:0)|(config.armOnly?2:0)|(config.resetPhase?4:0));
     return result;
 }

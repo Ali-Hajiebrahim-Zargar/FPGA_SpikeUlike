@@ -1,5 +1,6 @@
 #pragma once
 #include "gui_common.hpp"
+#include "replay_plot_renderer.hpp"
 
 namespace xu5gui {
 // Write CSV directly to an atomic QSaveFile, in bounded chunks.
@@ -22,123 +23,13 @@ public:
     explicit ReplayCsvBuffer(QSaveFile& f):file_(f){setp(bytes_.data(),bytes_.data()+bytes_.size());}
 };
 
-inline QString replayTrackLabel(int id){
-    if(replayIsAer(id)){
-        const auto address=replayAddress(id);const auto s=aerSignal(address);
-        if(s.taxel)return QString("T%1 / %2 | AER %3").arg(s.taxel).arg(signalString(AerCircuitNames[static_cast<std::size_t>(s.circuit)])).arg(address);
-        return QString("AER %1").arg(address);
-    }
-    const int adc=replayAdc(id),ch=replayChannel(id);
-    return adcSignalName(adc,ch)+QString(" | ADC%1 CH%2").arg(adc).arg(ch);
-}
-inline QString replayShortLabel(int id){
-    if(replayIsAer(id))return QString("AER %1").arg(replayAddress(id));
-    return QString("ADC%1 CH%2").arg(replayAdc(id)).arg(replayChannel(id));
-}
 // Shared horizontal viewport for every selected signal. The page owns the
 // bounded data; rendering never performs file IO.
-class ReplayCanvas : public QWidget {
-    const std::vector<ReplayChannelPreview>* data_=nullptr;
-    double a_=0,b_=1,head_=0,segmentStart_=0;
-    int layout_=0,focus_=0;
-    std::array<double,4> scales_{{2.5,2.5,2.5,2.5}};
-    bool autoY_=false,playing_=false;
-    std::optional<PlaybackRange> inspectionCoverage_;
-    bool heldInspection_=false;
-    std::optional<double> cursorA_,cursorB_;
-    QPointF press_,dragNow_;
-    QRectF pressedPlot_;
-    bool dragging_=false,draggingY_=false;
-    int dragYTrack_=-1;
-    plotzoom::Axis dragYSource_{0,1};
-    // Index 0 is the overlay; actual tracks use their stable channel ID.
-    std::array<std::optional<plotzoom::Axis>,ReplayTrackCount+1> manualY_{};
-    int resizeRow_=-1;
-    double resizeY_=0,resizeFirst_=0,resizeSecond_=0,resizeTotal_=0;
-    std::array<double,ReplayTrackCount> rowWeights_{};
+class ReplayCanvas : public QWidget, private ReplayPlotRenderer {
     std::function<void(double,double)> zoom_;
     std::function<void()> changed_,fit_;
     static constexpr int minimumRow=100;
-    struct Cell {QRectF outer,plot;int index;bool bottom;bool events=false;};
-    bool hasEvents()const{return data_&&std::any_of(data_->begin(),data_->end(),[](const auto& d){return replayIsAer(d.channel);});}
-    bool overlay()const{return layout_==1&&!focus_&&!hasEvents();}
-    int columns()const{return layout_==2&&!focus_&&!hasEvents()&&data_&&data_->size()>1?2:1;}
-    std::vector<int> indices()const{
-        std::vector<int> out;if(!data_)return out;
-        for(int i=0;i<int(data_->size());++i)if(!focus_||(*data_)[std::size_t(i)].channel==focus_)out.push_back(i);
-        return out;
-    }
-    std::vector<Cell> cells()const{
-        const auto ids=indices();if(ids.empty())return {};
-        const int cols=columns(),rows=overlay()?1:(int(ids.size())+cols-1)/cols;
-        const double w=std::max(1.,(width()-8.0)/cols),h=std::max(1.,height()-28.0);
-        std::vector<double> heights(std::size_t(rows),h/rows);
-        if(cols==1&&!overlay()&&!focus_){
-            double total=0;for(int id:ids)total+=rowWeights_[(*data_)[std::size_t(id)].channel-1];
-            for(int i=0;i<rows;++i)heights[std::size_t(i)]=h*rowWeights_[(*data_)[std::size_t(ids[std::size_t(i)])].channel-1]/total;
-        }
-        std::vector<Cell> out;double top=4;
-        for(int row=0;row<rows;++row){
-            for(int col=0;col<cols;++col){
-                const int k=row*cols+col;if(k>=int(ids.size()))break;
-                QRectF outer(4+col*w,top,w,heights[std::size_t(row)]);
-                QRectF plot=outer.adjusted(51,19,-9,-5);
-                out.push_back({outer,plot,overlay()?-1:ids[std::size_t(k)],row==rows-1||k+cols>=int(ids.size())});
-                if(overlay())break;
-            }
-            top+=heights[std::size_t(row)];
-        }
-        return out;
-    }
-    double timeAt(double x,const QRectF& r)const{return a_+(b_-a_)*std::clamp((x-r.left())/std::max(1.,r.width()),0.,1.);}
-    QRectF focusRect(const Cell& c)const{return QRectF(c.outer.right()-30,c.outer.top(),25,18);}
-    QRectF fitYRect(const Cell& c)const{return QRectF(c.outer.right()-(c.index<0?56:87),c.outer.top(),52,18);}
-    QRectF yAxisRect(const Cell& c)const{return QRectF(c.outer.left(),c.plot.top(),c.plot.left()-c.outer.left(),c.plot.height());}
-    int yTrack(const Cell& c)const{
-        if(c.index<0)return 0;
-        const int ch=(*data_)[std::size_t(c.index)].channel;
-        return replayIsAer(ch)?-1:ch;
-    }
-    bool validYTrack(int id)const{return id>=0&&id<int(manualY_.size());}
-    double voltageFactor(int id)const{return scales_[std::size_t(std::max(1,replayAdc(id))-1)]/4096.;}
-    double minimumYSpan(const Cell& c)const{
-        if(c.index>=0)return std::max(1e-6,voltageFactor((*data_)[std::size_t(c.index)].channel));
-        return std::max(1e-6,*std::max_element(scales_.begin(),scales_.end())/4096.);
-    }
-    plotzoom::Axis autoYAxis(const Cell& cell)const{
-        double lo=-.05,hi=1.85;
-            if(autoY_&&yTrack(cell)>=0){
-                bool found=false;double mn=0,mx=0;
-                for(int i=0;i<int(data_->size());++i){
-                    const auto& d=(*data_)[std::size_t(i)];if((cell.index>=0&&cell.index!=i)||!d.waveform.count||replayIsAer(d.channel))continue;
-                    const double factor=voltageFactor(d.channel);
-                    if(playing_||d.waveform.start<a_||d.waveform.end>b_){
-                        // Cached look-ahead or an overview outside the viewport
-                        // must not set the visible voltage scale.
-                        const auto& points=d.waveform.points;
-                        auto first=std::lower_bound(points.begin(),points.end(),playing_?std::max(a_,segmentStart_):a_,[](const Sample& s,double t){return s.t<t;});
-                        auto last=std::upper_bound(first,points.end(),b_,[](double t,const Sample& s){return t<s.t;});
-                        for(auto it=first;it!=last;++it){const double v=it->code*factor;if(!found){mn=mx=v;found=true;}else{mn=std::min(mn,v);mx=std::max(mx,v);}}
-                    }else{
-                        const double a=d.minCode*factor,b=d.maxCode*factor;
-                        if(!found){mn=a;mx=b;found=true;}else{mn=std::min(mn,a);mx=std::max(mx,b);}
-                    }
-                }
-                if(found){const double pad=std::max(2*(*std::max_element(scales_.begin(),scales_.end()))/4096.,(mx-mn)*.05);lo=mn-pad;hi=mx+pad;}
-            }
-
-        return {lo,hi-lo};
-    }
-    plotzoom::Axis displayYAxis(const Cell& c)const{
-        const int id=yTrack(c);
-        if(validYTrack(id)&&manualY_[std::size_t(id)])return *manualY_[std::size_t(id)];
-        return autoYAxis(c);
-    }
-    plotzoom::Axis yDomain(const Cell& c)const{
-        const auto axis=autoYAxis(c);
-        const double lo=std::min(-.05,axis.start),hi=std::max(1.85,axis.start+axis.span);
-        return {lo,hi-lo};
-    }
+    std::vector<Cell> cells()const{return ReplayPlotRenderer::cells(size());}
     void fitY(const Cell& c){
         const int id=yTrack(c);if(validYTrack(id)){manualY_[std::size_t(id)].reset();update();}
     }
@@ -163,14 +54,9 @@ class ReplayCanvas : public QWidget {
         }
         if(minimumHeight()!=needed)setMinimumHeight(needed);
     }
-    QColor traceColor(int ch,bool dark)const{
-        static const std::array<const char*,12> light{{"#1468ba","#087d70","#8a43bc","#a0600b","#ad3b78","#477b21","#087b91","#5454b9","#b45d24","#087c84","#886618","#a13b88"}};
-        static const std::array<const char*,12> night{{"#60a5fa","#45dfc9","#ce92ff","#ffc06a","#f18dbb","#8ce4ae","#43cbdc","#a9a9ff","#f2ab68","#67e8f9","#e6c46a","#f0a2dd"}};
-        return QColor((dark?night:light)[std::size_t((ch-1)%12)]);
-    }
 public:
     explicit ReplayCanvas(QWidget* parent=nullptr):QWidget(parent){
-        rowWeights_.fill(1);setMinimumSize(250,160);setMouseTracking(true);
+        setMinimumSize(250,160);setMouseTracking(true);
 
     }
     void callbacks(std::function<void(double,double)> zoom,std::function<void()> fit,std::function<void()> changed){
@@ -184,6 +70,8 @@ public:
         if(focus_&&indices().empty())focus_=0;
         autoY_=autoY;playing_=playing;head_=head;segmentStart_=segmentStart;updateMinimum();update();
     }
+    using ReplayPlotRenderer::focusedTrack;
+    using ReplayPlotRenderer::pdfSnapshot;
     void resetFocus(){dragging_=false;resizeRow_=-1;focus_=0;rowWeights_.fill(1);updateMinimum();update();}
     void setInspectionCoverage(std::optional<PlaybackRange> coverage,bool held){inspectionCoverage_=coverage;heldInspection_=held;update();}
     void fitAllY(){manualY_.fill(std::nullopt);dragging_=draggingY_=false;update();}
@@ -191,134 +79,7 @@ public:
     auto cursorA()const{return cursorA_;}auto cursorB()const{return cursorB_;}
 protected:
     void paintEvent(QPaintEvent*)override{
-        const guitheme::Theme theme(palette().color(QPalette::Window).lightness()<128);
-        QPainter p(this);p.fillRect(rect(),theme.panel);
-        const auto layout=cells();
-        if(layout.empty()){p.setPen(theme.muted);p.drawText(rect(),Qt::AlignCenter,"Open a recording and select signals");return;}
-        for(const auto& cell:layout){
-            const auto r=cell.plot;if(r.width()<10||r.height()<10)continue;
-            auto x=[&](double t){return r.left()+(t-a_)/(b_-a_)*r.width();};
-            auto visible=[&](int i){return cell.index<0||cell.index==i;};
-            const bool eventRow=cell.index>=0&&replayIsAer((*data_)[std::size_t(cell.index)].channel);
-            const auto axis=displayYAxis(cell);
-            const double lo=axis.start,hi=axis.start+axis.span;
-            auto y=[&](double code,int id){return r.bottom()-(code*voltageFactor(id)-lo)/(hi-lo)*r.height();};
-            const int ticks=std::clamp(int(r.height()/30),1,4);
-            const int xTicks=std::clamp(int(r.width()/85),1,4);
-            p.setPen(theme.border);
-            for(int j=0;j<=xTicks;++j){const double xx=r.left()+r.width()*j/xTicks;p.drawLine(QPointF(xx,r.top()),QPointF(xx,r.bottom()));}
-            for(int j=0;!eventRow&&j<=ticks;++j){
-                const double yy=r.top()+r.height()*j/ticks;p.drawLine(QPointF(r.left(),yy),QPointF(r.right(),yy));
-                p.setPen(theme.muted);p.drawText(QRectF(cell.outer.left(),yy-7,45,14),Qt::AlignRight,QString::number(hi-(hi-lo)*j/ticks,'g',4));p.setPen(theme.border);
-            }
-            if(cell.index>=0){
-                const auto& d=(*data_)[std::size_t(cell.index)];p.setPen(traceColor(d.channel,theme.dark));
-                const QString label=replayTrackLabel(d.channel)+(eventRow?QString(" | %1 events (binned)").arg(qulonglong(d.waveform.count)):QString());
-                const double labelWidth=std::max(1.,r.width()-(eventRow?28:85));
-                p.drawText(QRectF(r.left(),cell.outer.top(),labelWidth,18),Qt::AlignVCenter,p.fontMetrics().elidedText(label,Qt::ElideRight,int(labelWidth)));
-                p.setPen(theme.muted);p.drawText(focusRect(cell),Qt::AlignCenter,focus_?"[-]":"[+]");
-            }else{
-                double lx=r.left();
-                for(const auto& d:*data_){
-                    const QString label=replayShortLabel(d.channel);
-                    const int tw=p.fontMetrics().horizontalAdvance(label)+20;if(lx+tw>fitYRect(cell).left())break;
-                    p.setPen(traceColor(d.channel,theme.dark));p.drawText(QRectF(lx,cell.outer.top(),tw,18),Qt::AlignVCenter,label);lx+=tw;
-                }
-            }
-            const int track=yTrack(cell);
-            if(validYTrack(track)){
-                p.setPen(manualY_[std::size_t(track)]?theme.blue():theme.muted);
-                p.drawText(fitYRect(cell),Qt::AlignCenter,"Fit Y");
-            }
-            for(int i=0;i<int(data_->size());++i){
-                const auto& d=(*data_)[std::size_t(i)];if(!visible(i))continue;
-                p.save();p.setClipRect(r);
-                if(inspectionCoverage_&&!heldInspection_){
-                    const double left=std::max(a_,inspectionCoverage_->start),right=std::min(b_,inspectionCoverage_->end);
-                    p.setClipRect(QRectF(x(left),r.top(),std::max(0.,x(right)-x(left)),r.height()),Qt::IntersectClip);
-                }
-                p.setPen(QPen(traceColor(d.channel,theme.dark),1.2));
-                if(replayIsAer(d.channel)){
-                    const auto color=traceColor(d.channel,theme.dark);
-                    const double low=playing_?std::max(a_,segmentStart_):a_;
-                    for(const auto& bin:d.eventBins){
-                        if(bin.last<low||bin.first>b_)continue;
-                        // Individual event when count=1; occupied extent otherwise.
-                        // Never draw cached future timestamps past the playhead.
-                        const double left=std::max(low,bin.first),right=std::min(b_,bin.last);
-                        if(right<left)continue;
-                        const double mid=r.center().y(),half=std::min(16.,r.height()*.32);
-                        p.setPen(QPen(color,1.3));
-                        if(bin.count==1||bin.first==bin.last){
-                            if(bin.first>=low&&bin.first<=b_)p.drawLine(QPointF(x(bin.first),mid-half),QPointF(x(bin.first),mid+half));
-                        }else{
-                            QColor fill=color;fill.setAlpha(int(std::min(210.,65.+35.*std::log1p(double(bin.count)))));
-                            p.fillRect(QRectF(x(left),mid-half,std::max(1.,x(right)-x(left)),2*half),fill);
-                        }
-                    }
-                    p.restore();continue;
-                }
-                auto first=std::lower_bound(d.waveform.points.begin(),d.waveform.points.end(),playing_?std::max(a_,segmentStart_):a_,[](const Sample& s,double t){return s.t<t;});
-                auto last=std::upper_bound(first,d.waveform.points.end(),b_,[](double t,const Sample& s){return t<s.t;});
-                if(!playing_){
-                    if(first!=d.waveform.points.begin())--first;
-                    if(last!=d.waveform.points.end())++last;
-                }
-                auto gap=d.gaps.begin();QPolygonF poly;
-                auto flush=[&](){if(poly.size()>1)p.drawPolyline(poly);else if(poly.size()==1)p.drawEllipse(poly.front(),2,2);poly.clear();};
-                for(auto it=first;it!=last;++it){while(gap!=d.gaps.end()&&gap->second<=it->t){flush();++gap;}poly.append(QPointF(x(it->t),y(it->code,d.channel)));}
-                flush();p.restore();
-            }
-            if(inspectionCoverage_&&!heldInspection_){
-                const auto shade=[&](double a,double b){
-                    if(b<=a)return;
-                    const QRectF missing(x(a),r.top(),x(b)-x(a),r.height());
-                    QColor tint=theme.muted;tint.setAlpha(32);p.fillRect(missing,tint);
-                    p.setPen(theme.muted);
-                    if(missing.width()>95)p.drawText(missing,Qt::AlignCenter,"Not loaded");
-                };
-                shade(a_,std::min(b_,inspectionCoverage_->start));
-                shade(std::max(a_,inspectionCoverage_->end),b_);
-            }
-            if(heldInspection_){
-                const QString note="Previous interval";
-                const int w=p.fontMetrics().horizontalAdvance(note)+12;
-                QRectF badge(r.right()-w-3,r.top()+3,w,18);
-                p.fillRect(badge,theme.panel);p.setPen(theme.muted);p.drawText(badge,Qt::AlignCenter,note);
-            }
-            auto line=[&](double t,QColor c){if(t<a_||t>b_)return;p.setPen(QPen(c,1,Qt::DashLine));p.drawLine(QPointF(x(t),r.top()),QPointF(x(t),r.bottom()));};
-            if(cursorA_)line(*cursorA_,theme.blue());if(cursorB_)line(*cursorB_,theme.orange());if(playing_)line(head_,theme.red());
-            if(dragging_&&draggingY_&&track==dragYTrack_&&std::abs(dragNow_.y()-press_.y())>2){
-                const double top=std::clamp(std::min(press_.y(),dragNow_.y()),r.top(),r.bottom());
-                const double bottom=std::clamp(std::max(press_.y(),dragNow_.y()),r.top(),r.bottom());
-                QColor fill=theme.blue();fill.setAlpha(42);p.save();p.setClipRect(r);
-                p.setBrush(fill);p.setPen(QPen(theme.blue(),1.5,Qt::DashLine));
-                p.drawRect(QRectF(r.left(),top,r.width(),bottom-top));p.restore();
-            }
-            if(dragging_&&!draggingY_&&!playing_&&!heldInspection_&&std::abs(dragNow_.x()-press_.x())>2){
-                const auto selection=replayZoomSelection(pressedPlot_,r,press_.x(),dragNow_.x());
-                if(selection.width()>0){
-                    QColor fill=theme.blue();fill.setAlpha(42);
-                    p.save();p.setClipRect(r);p.setBrush(fill);p.setPen(QPen(theme.blue(),1.5,Qt::DashLine));
-                    p.drawRect(selection.adjusted(0,.75,0,-.75));p.restore();
-                }
-            }
-            if(!cell.bottom){p.setPen(theme.border);p.drawLine(cell.outer.bottomLeft(),cell.outer.bottomRight());}
-            // Common time axis for each column, aligned at the bottom of the canvas.
-            if(cell.bottom){
-                p.setPen(theme.muted);
-                const double step=r.width()/xTicks;
-                for(int j=0;j<=xTicks;++j){
-                    const double xx=r.left()+step*j;
-                    const double left=j==0?xx:xx-step/2;
-                    const double right=j==xTicks?xx:xx+step/2;
-                    const QRectF label(left,height()-27,std::max(1.,right-left),16);
-                    const auto text=p.fontMetrics().elidedText(QString::number(a_+(b_-a_)*j/xTicks,'g',6),Qt::ElideRight,int(label.width()));
-                    p.drawText(label,(j==0?Qt::AlignLeft:j==xTicks?Qt::AlignRight:Qt::AlignHCenter)|Qt::AlignVCenter,text);
-                }
-            }
-        }
-        p.setPen(theme.muted);p.drawText(QRectF(0,height()-11,width(),11),Qt::AlignCenter,hasEvents()?"Time (s) | ADC voltage (V) / AER event occupancy":"Time (s) | Voltage (V)");
+        QPainter p(this);drawPlots(p,size(),palette().color(QPalette::Window).lightness()<128);
     }
     void mousePressEvent(QMouseEvent* e)override{
         if(e->button()!=Qt::LeftButton)return;
@@ -411,7 +172,8 @@ class SignalReplayPage : public QWidget {
     std::atomic<bool> cancel_{false};
     std::future<std::shared_ptr<SignalReplay>> opening_;
     std::future<std::vector<ReplayChannelPreview>> reading_;
-    std::future<std::uint64_t> exporting_;
+    struct ExportResult {std::uint64_t records=0,duplicates=0;bool dac=false;std::size_t pdfPages=0;};
+    std::future<ExportResult> exporting_;
     QTimer timer_,debounce_;
     QElapsedTimer clock_,readClock_,positionClock_;
     QTemporaryDir demoDir_;
@@ -425,11 +187,11 @@ class SignalReplayPage : public QWidget {
     std::vector<ReplayChannelPreview> nextData_;
     bool readingPrefetch_=false,nextReady_=false;
     double readSeconds_=.1;
-    QComboBox *basis_{},*speed_{},*exportScope_{},*mode_{},*layoutMode_{};
+    QComboBox *basis_{},*speed_{},*exportScope_{},*mode_{},*layoutMode_{},*pdfSignals_{},*pdfRange_{};
     QDoubleSpinBox *start_{},*end_{},*scale_{},*window_{};
-    QCheckBox *loop_{},*autoY_{};
+    QCheckBox *loop_{},*autoY_{},*pdfCursors_{};
     ReplayTimeline* timeline_{};
-    QPushButton *open_{},*demoButton_{},*cancelButton_{},*load_{},*full_{},*export_{},*play_{},*stop_{},*fit_{};
+    QPushButton *open_{},*demoButton_{},*cancelButton_{},*load_{},*full_{},*export_{},*exportDac_{},*exportPdf_{},*play_{},*stop_{},*fit_{};
     QLabel *fileLabel_{},*status_{},*positionLabel_{},*cursorLabel_{};
     QSplitter* workspace_{};
     QWidget *signalPanel_{},*analysisPanel_{};
@@ -514,7 +276,13 @@ class SignalReplayPage : public QWidget {
         cancelButton_->setEnabled((foregroundBusy()||playing_||b)&&!cancel_.load());
         for(QWidget* w:std::array<QWidget*,8>{signals_,start_,end_,full_,load_,exportScope_,scale_,mode_})w->setEnabled(has&&!opening_.valid()&&!exporting_.valid());
         scale_->setEnabled(has&&!metadataScale_&&!opening_.valid()&&!exporting_.valid());
-        export_->setEnabled(has&&!b&&!playing_);timeline_->setEnabled(has&&!opening_.valid()&&!exporting_.valid());
+        export_->setEnabled(has&&!b&&!playing_);exportDac_->setEnabled(has&&!b&&!playing_);
+        const bool canExportPdf=has&&!b&&!playing_&&end_->value()>start_->value();
+        // Keep focused-plot selection explicit, and never fall back to all tracks.
+        const auto tracks=canExportPdf?selected():std::vector<int>{};
+        const bool focusAvailable=std::find(tracks.begin(),tracks.end(),canvas_->focusedTrack())!=tracks.end();
+        exportPdf_->setEnabled(canExportPdf&&!tracks.empty()&&(pdfSignals_->currentIndex()==0||focusAvailable));
+        timeline_->setEnabled(has&&!opening_.valid()&&!exporting_.valid());
         timeline_->setSeekEnabled(has&&!opening_.valid()&&!exporting_.valid());
         play_->setEnabled((playing_||ready)&&!exporting_.valid()&&end_->value()>start_->value());stop_->setEnabled(has&&!opening_.valid()&&!exporting_.valid()&&!data_.empty());
         fit_->setEnabled(has&&!opening_.valid()&&!exporting_.valid());const QString playText=playing_?"Pause":"Play";if(play_->text()!=playText)play_->setText(playText);
@@ -886,24 +654,77 @@ class SignalReplayPage : public QWidget {
         }
         const auto seg=interval();timeline_->setSelection(seg.first,seg.second);playing_=false;fitSegment();
     }
-    void exportCsv(){
+    void exportCsv(bool dac=false){
         if(!file_||busy())return;
         try{
-            const int scope=exportScope_->currentIndex();const auto seg=scope==2?std::make_pair(0.,file_->duration()):interval();
+            const int scope=exportScope_->currentIndex();const auto seg=!dac&&scope==2?std::make_pair(0.,file_->duration()):interval();
             const auto channels=selected();
-            if(scope==0&&channels.empty())throw std::invalid_argument("Select at least one track.");
-            const auto tracks=scope==0?channels:std::vector<int>{};
-            const auto destination=QFileDialog::getSaveFileName(this,"Export original samples and events",{},"CSV (*.csv)");
+            if(dac&&(channels.size()!=1||!replayAdc(channels.front())))
+                throw std::invalid_argument("Select exactly one ADC track for DAC waveform export.");
+            if(!dac&&scope==0&&channels.empty())throw std::invalid_argument("Select at least one track.");
+            const auto tracks=dac||scope==0?channels:std::vector<int>{};
+            const auto destination=QFileDialog::getSaveFileName(this,dac?"Export DAC waveform":"Export original samples and events",{},"CSV (*.csv)");
             if(destination.isEmpty())return;
             const auto input=std::filesystem::u8path(path_.toUtf8().constData()),output=std::filesystem::u8path(destination.toUtf8().constData());
             if(std::filesystem::exists(output)&&std::filesystem::equivalent(input,output))throw std::invalid_argument("CSV destination must differ from recording");
             playing_=false;cancel_=false;const auto f=file_;const auto scales=replayScales_;
-            status_->setText("Exporting original samples...");
-            exporting_=std::async(std::launch::async,[f,tracks,seg,scales,destination,flag=&cancel_](){
+            status_->setText(dac?"Exporting DAC waveform...":"Exporting original samples...");
+            exporting_=std::async(std::launch::async,[f,tracks,seg,scales,destination,dac,flag=&cancel_](){
                 QSaveFile out(destination);if(!out.open(QIODevice::WriteOnly))throw std::runtime_error("Cannot open CSV destination");
                 ReplayCsvBuffer buffer(out);std::ostream stream(&buffer);
-                auto n=f->exportTracksCsv(stream,tracks,seg.first,seg.second,scales,flag);stream.flush();
-                if(!stream||flag->load()||!out.commit())throw std::runtime_error("CSV export cancelled or write failed");return n;
+                ExportResult result;result.dac=dac;
+                if(dac){
+                    const int track=tracks.front();
+                    const auto counts=f->exportDacCsv(stream,track,seg.first,seg.second,
+                        scales[replayAdc(track)-1],GuiDacFullScaleV,flag);
+                    result.records=counts.samples;result.duplicates=counts.duplicates;
+                }else result.records=f->exportTracksCsv(stream,tracks,seg.first,seg.second,scales,flag);
+                stream.flush();
+                if(!stream||flag->load()||!out.commit())throw std::runtime_error("CSV export cancelled or write failed");return result;
+            });
+        }catch(const std::exception& e){status_->setText(errorString(e));}controls();
+    }
+    void exportPdf(){
+        if(!file_||busy()||playing_)return;
+        try{
+            auto tracks=selected();
+            const bool focused=pdfSignals_->currentIndex()==1;
+            if(focused){
+                const int track=canvas_->focusedTrack();
+                if(std::find(tracks.begin(),tracks.end(),track)==tracks.end())
+                    throw std::invalid_argument("Focus a plot with its [+] button before exporting.");
+                tracks={track};
+            }
+            if(tracks.empty())throw std::invalid_argument("Select at least one signal.");
+            const auto seg=interval();
+            const PlaybackRange segment{seg.first,seg.second};
+            const PlaybackRange view=mode_->currentIndex()==1?playbackWindow(position_,window_->value()):PlaybackRange{viewA_,viewB_};
+            const auto range=pdfRange_->currentIndex()==0?segment:view;
+            const PlaybackRange readRange{std::max(segment.start,range.start),std::min(segment.end,range.end)};
+            if(!std::isfinite(range.start)||!std::isfinite(range.end)||range.end<=range.start||readRange.end<readRange.start)
+                throw std::invalid_argument("Select a nonempty time range.");
+            // Snapshot before opening the dialog: the export must not depend
+            // on a later zoom, layout change or the transient replay cache.
+            const auto renderer=canvas_->pdfSnapshot(pdfCursors_->isChecked(),focused);
+            QFileDialog dialog(this,"Export plots as PDF",demo_?QString():QFileInfo(path_).absolutePath(),"PDF (*.pdf)");
+            dialog.setAcceptMode(QFileDialog::AcceptSave);dialog.setFileMode(QFileDialog::AnyFile);dialog.setDefaultSuffix("pdf");
+            dialog.selectFile(demo_?QString("signal_replay_demo.pdf"):QFileInfo(path_).completeBaseName()+".pdf");
+            if(dialog.exec()!=QDialog::Accepted||dialog.selectedFiles().isEmpty())return;
+            const auto destination=dialog.selectedFiles().front();
+            if(!destination.endsWith(".pdf",Qt::CaseInsensitive))throw std::invalid_argument("Use a .pdf destination.");
+            const auto input=std::filesystem::u8path(path_.toUtf8().constData()),output=std::filesystem::u8path(destination.toUtf8().constData());
+            if(std::filesystem::exists(output)&&std::filesystem::equivalent(input,output))
+                throw std::invalid_argument("PDF destination must differ from recording");
+            if(busy()||playing_)throw std::runtime_error("Replay is busy; try exporting again when ready.");
+            const auto f=file_;cancel_=false;
+            status_->setText("Exporting plots as PDF...");
+            exporting_=std::async(std::launch::async,[f,tracks,range,readRange,renderer,destination,flag=&cancel_](){
+                // Read one exact, bounded preview, independent of the screen
+                // cache; keep ADC extrema and AER occupancy, not a screenshot.
+                auto previews=f->previewTracks(tracks,readRange.start,readRange.end,8000,flag);
+                ExportResult result;
+                result.pdfPages=renderer.writePdf(destination,range,std::move(previews),flag);
+                return result;
             });
         }catch(const std::exception& e){status_->setText(errorString(e));}controls();
     }
@@ -946,7 +767,12 @@ class SignalReplayPage : public QWidget {
                 }
             }
             if(exporting_.valid()&&exporting_.wait_for(0ms)==std::future_status::ready){
-                auto n=exporting_.get();status_->setText(QString("CSV saved: %1 original records").arg(qulonglong(n)));
+                const auto result=exporting_.get();
+                status_->setText(result.pdfPages?QString("PDF saved: %1 page(s)").arg(qulonglong(result.pdfPages)):
+                    result.dac?
+                    QString("DAC CSV saved: %1 samples | %2 duplicate timestamps removed")
+                        .arg(qulonglong(result.records)).arg(qulonglong(result.duplicates)):
+                    QString("CSV saved: %1 original records").arg(qulonglong(result.records)));
             }
         }catch(const std::exception& e){playing_=false;playbackCache_=false;status_->setText(errorString(e));}
         if(dirty_&&!busy()&&!debounce_.isActive())loadView();
@@ -1067,7 +893,7 @@ public:
         title->addWidget(fileLabel_,1);
         open_=compact(visualButton(btn("Open",this,[this](){openFile();}),"primary"));
         demoButton_=compact(btn("Demo",this,[this](){openDemo();}));
-        cancelButton_=compact(btn("Cancel",this,[this](){playing_=false;dirty_=false;debounce_.stop();cancel_=true;nextReady_=false;nextData_.clear();status_->setText("Load cancelled; available traces retained.");controls();}));
+        cancelButton_=compact(btn("Cancel",this,[this](){playing_=false;dirty_=false;debounce_.stop();cancel_=true;nextReady_=false;nextData_.clear();status_->setText(exporting_.valid()?"Cancelling export...":"Load cancelled; available traces retained.");controls();}));
         auto* settingsButton=compact(new QPushButton("Settings"));
         title->addWidget(demoButton_);title->addWidget(open_);title->addWidget(cancelButton_);title->addWidget(settingsButton);layout->addWidget(headerFrame);
         auto* settings=new QWidget;settings->setMinimumWidth(310);auto* settingsForm=new QFormLayout(settings);configureForm(settingsForm);
@@ -1172,8 +998,26 @@ public:
         auto* exportButton=compact(new QPushButton("Export"));
         auto* exportPanel=new QWidget;exportPanel->setMinimumWidth(280);auto* exportForm=new QVBoxLayout(exportPanel);exportForm->setContentsMargins(10,8,10,8);exportForm->setSpacing(8);
         exportScope_=new QComboBox;exportScope_->addItems({"Selected tracks / segment","All tracks / segment","All tracks / recording"});exportScope_->setCurrentIndex(1);
-        export_=compact(btn("Save raw CSV",this,[this](){exportCsv();}));exportForm->addWidget(exportScope_);exportForm->addWidget(export_);auto* exportMenu=popup(exportButton,exportPanel);
+        export_=compact(btn("Save raw CSV",this,[this](){exportCsv();}));exportForm->addWidget(exportScope_);exportForm->addWidget(export_);
+        exportForm->addWidget(visualLabel("DAC waveform: one ADC / selected segment","muted"));
+        exportDac_=compact(btn("Save DAC waveform CSV",this,[this](){exportCsv(true);}));
+        exportDac_->setToolTip("Exports original calibrated ADC samples in time_s,voltage_v format (0 to 1.8 V).");
+        exportForm->addWidget(exportDac_);
+        auto* separator=new QFrame;separator->setFrameShape(QFrame::HLine);exportForm->addWidget(separator);
+        exportForm->addWidget(visualLabel("Plot PDF","heading"));
+        pdfSignals_=new QComboBox;pdfSignals_->addItems({"Selected signals","Focused plot"});
+        pdfSignals_->setToolTip("Export the selected sidebar signals, or focus one plot using its [+] button.");
+        pdfRange_=new QComboBox;pdfRange_->addItems({"Selected segment","Visible time window"});
+        pdfCursors_=new QCheckBox("Include measurement cursors");
+        exportForm->addWidget(pdfSignals_);exportForm->addWidget(pdfRange_);exportForm->addWidget(pdfCursors_);
+        exportPdf_=compact(btn("Save plots as PDF",this,[this](){exportPdf();}));
+        exportPdf_->setToolTip("Compact vector figure; time starts at zero, with the current voltage ranges.");
+        exportForm->addWidget(exportPdf_);
+        auto* exportMenu=popup(exportButton,exportPanel);
+        connect(pdfSignals_,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int){controls();});
         connect(export_,&QPushButton::clicked,exportMenu,&QMenu::hide);
+        connect(exportDac_,&QPushButton::clicked,exportMenu,&QMenu::hide);
+        connect(exportPdf_,&QPushButton::clicked,exportMenu,&QMenu::hide);
         playback->addWidget(play_);playback->addWidget(stop_);playback->addWidget(speed_);playback->addWidget(loop_);
         playback->addWidget(divider());playback->addWidget(sectionLabel("Window"));playback->addWidget(window_);playback->addWidget(divider());playback->addWidget(segmentButton);
         segmentLabel_->setMinimumWidth(0);playback->addWidget(segmentLabel_,1);

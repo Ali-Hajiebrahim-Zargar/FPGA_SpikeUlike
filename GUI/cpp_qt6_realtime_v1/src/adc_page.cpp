@@ -267,24 +267,31 @@ void AdcPage::setCombo(){
 }
 void AdcPage::bindDisplayControls(AdcDisplayControls* controls,TraceWidget* plot,int channel){
     if(channel>0)controls->setSettings(displaySettings_[std::size_t(channel-1)]);
+    plot->setSampleDots(controls->settings().sampleDots);
     controls->onSettingsChange(this,[this,controls,channel](){
         const int ch=channel?channel:embeddedChannel_;
         if(ch<1||ch>12)return;
-        displaySettings_[std::size_t(ch-1)]=controls->settings();
-        syncDisplaySettings(ch,controls);
+        auto& current=displaySettings_[std::size_t(ch-1)];
+        const auto next=controls->settings();
+        // A marker-only toggle in an existing Raw view is paint-only;
+        // preserve the inspection zoom and pause state.
+        const bool dotsOnly=current.sampleDots!=next.sampleDots&&current.method==next.method;
+        current=next;
+        syncDisplaySettings(ch,controls,dotsOnly);
     });
     connect(controls->pause,&QCheckBox::toggled,this,[this,plot](bool paused){
         if(!paused)plot->resetZoom();
         invalidatePlots();
     });
 }
-void AdcPage::syncDisplaySettings(int ch,AdcDisplayControls* origin){
+void AdcPage::syncDisplaySettings(int ch,AdcDisplayControls* origin,bool dotsOnly){
     const auto i=std::size_t(ch-1);
     const auto& settings=displaySettings_[i];
     auto sync=[&](AdcDisplayControls* controls,TraceWidget* plot){
         if(!controls||!plot)return;
         if(controls!=origin)controls->setSettings(settings);
-        if(!controls->pause->isChecked())plot->resetZoom();
+        plot->setSampleDots(settings.sampleDots);
+        if(!dotsOnly&&!controls->pause->isChecked())plot->resetZoom();
     };
     sync(embeddedControls_[i],embeddedPlots_[i]);
     if(embeddedChannel_==ch)sync(embeddedSingleControls_,embeddedSingle_);
@@ -311,6 +318,7 @@ void AdcPage::updateEmbeddedLayout(){
     if(channel!=embeddedChannel_){
         embeddedChannel_=channel;embeddedSingle_->clear();
         if(channel>0)embeddedSingleControls_->setSettings(displaySettings_[std::size_t(channel-1)]);
+        embeddedSingle_->setSampleDots(channel>0&&embeddedSingleControls_->settings().sampleDots);
         embeddedSingleControls_->pause->setChecked(false);
     }
     detachSingle_->setEnabled(channel>0);
@@ -479,7 +487,8 @@ void AdcPage::refresh(double fullScale){
                 .arg(adcSignalName(source_-4,ch)).arg(qulonglong(w.samples.size()))
                 .arg(w.rawHistoryLimited?" | older raw history unavailable":"");
         }
-        plot->setTrace(w.samples,fullScale,title,{},autoY,&w);
+        plot->setSampleDots(settings.sampleDots);
+        plot->setTrace(w.samples,fullScale,title,{},autoY,&w,true,reduction==DisplayReduction::Raw);
     };
     if(embeddedVisible){
         if(monitorMode_||embeddedStack_->currentIndex()==0){

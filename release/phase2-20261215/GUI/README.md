@@ -1,13 +1,19 @@
+> **December 22, 2026 release**
+>
+> Updated Windows GUI with Waveform Designer, DDR integration, CSV tools and vector PDF export.
+> All 29 automated tests passed. Physical operation confirmed by the operator.
+> FPGA SPI 5 MHz and Cortex-A53 firmware are unchanged.
+
 # SpikeUlike Phase 2 - Windows x64 GUI
 
-Updated: December 17, 2026
+Updated: December 22, 2026
 
 ## Validation
 
 - Windows x64 build: PASS
 - Qt 6.12.0 / MinGW GCC 13.1.0
 - Boost 1.87.0
-- Automated tests: 26/26 PASS
+- Automated tests: 29/29 PASS
 - Ethernet command and telemetry: PASS
 - SpikeUlike ASIC programming: operator confirmed PASS
 
@@ -77,7 +83,7 @@ The updated host application incorporates code from:
 https://github.com/alfadi01/FPGA_SpikeUlike
 
 Reference commit:
-2f2fbcdeaa52719b9fc103c3c2f22b9bc0e2c57a
+7b6314997182edfcc7af7c4dae70d6a00f96c6d8
 
 ## Remaining validation
 

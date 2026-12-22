@@ -13,6 +13,7 @@ int main(int argc,char** argv){
     ch1.setSettings(settings[0]);ch7.setSettings(settings[6]);detached.setSettings(settings[0]);
     assert(ch1.settings().seconds()==5&&ch1.settings().displayRate()==100);
     assert(!ch1.settings().autoY&&!ch7.settings().autoY);
+    assert(!ch1.settings().sampleDots&&!ch7.settings().sampleDots);
     assert(ch7.settings().seconds()==5&&ch7.settings().displayRate()==100);
     int changes=0;
     auto bind=[&](AdcDisplayControls& control,AdcDisplayControls& peer){
@@ -50,12 +51,24 @@ int main(int argc,char** argv){
     assert(changes==9&&!ch1.rate->isEnabled()&&!ch1.autoRate->isEnabled());
     ch1.method->setCurrentIndex(2);
     assert(changes==10&&ch1.rate->isEnabled()&&ch1.settings().displayRate()==250);
+    // Toggling sample dots from a reduced view selects Raw and updates peers
+    // exactly once. Deselecting dots leaves the user's Raw view intact.
+    ch1.sampleDots->setChecked(true);
+    assert(changes==11&&ch1.settings().sampleDots&&detached.settings().sampleDots);
+    assert(ch1.settings().reduction()==DisplayReduction::Raw&&!detached.rate->isEnabled());
+    assert(!ch7.settings().sampleDots&&detached.pause->isChecked());
+    detached.sampleDots->setChecked(false);
+    assert(changes==12&&!ch1.settings().sampleDots&&ch1.settings().reduction()==DisplayReduction::Raw);
+    detached.sampleDots->setChecked(true);
+    assert(changes==13&&ch1.settings().sampleDots);
+    ch1.method->setCurrentIndex(2);
+    assert(changes==14&&!ch1.settings().sampleDots&&!detached.settings().sampleDots);
     // Compact Recording toolbar reuses the same settings and signals.
     AdcDisplayControls compact(nullptr,true);
     compact.setSettings(ch1.settings());
     assert(compact.settings().reduction()==DisplayReduction::Decimate&&compact.settings().displayRate()==250);
     auto* accessory=new QLabel("Columns / Fit");compact.addCompactAccessory(accessory);
-    auto* flow=compact.layout();assert(flow->hasHeightForWidth()&&flow->count()==4);
+    auto* flow=compact.layout();assert(flow->hasHeightForWidth()&&flow->count()==5);
     const int narrow=flow->minimumSize().width()+10;
     const int wide=flow->sizeHint().width()+10;
     assert(flow->heightForWidth(narrow)>flow->heightForWidth(wide));
@@ -63,5 +76,9 @@ int main(int argc,char** argv){
     compact.onSettingsChange(&compact,[&](){++compactChanges;});
     compact.method->setCurrentIndex(3);
     assert(compactChanges==1&&!compact.rate->isEnabled()&&!compact.autoRate->isEnabled());
+    compact.sampleDots->setChecked(true);
+    assert(compactChanges==2&&compact.settings().sampleDots);
+    compact.method->setCurrentIndex(1);
+    assert(compactChanges==3&&!compact.settings().sampleDots);
     return 0;
 }

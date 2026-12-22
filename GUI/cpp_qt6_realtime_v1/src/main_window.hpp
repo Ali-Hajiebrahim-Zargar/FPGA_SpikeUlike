@@ -2,10 +2,15 @@
 #include "gui_common.hpp"
 #include "application_session.hpp"
 #include <QtGui/QCloseEvent>
+#include <QtWidgets/QButtonGroup>
 #include <QtWidgets/QProgressBar>
+#include <QtWidgets/QStackedWidget>
+
+namespace xu5 {class DdrPreviewData;}
 
 namespace xu5gui {
 class TraceWidget;
+class DdrFilePreview;
 class RecordingMonitor;
 class SignalReplayPage;
 class AdcPage;
@@ -82,13 +87,26 @@ class MercuryGui : public QMainWindow {
     void toggleAerRecording();
     void refreshRecording();
     QComboBox* dacWave_{};
-    QDoubleSpinBox *dacFreq_{},*dacAmp_{},*dacScale_{},*dacDuty_{};
+    QDoubleSpinBox *dacFreq_{},*dacAmp_{},*dacOffset_{},*dacDuty_{};
     QSpinBox* dacSamples_{};
     QPushButton* dacReset_{};
     QPlainTextEdit* dacPreview_{};
     TraceWidget* dacPlot_{};
-    QWidget* dacEditor_{};
-    QLabel *dacSelectionSummary_{},*dacConfigSummary_{},*dacCommandSummary_{};
+    QStackedWidget* dacPreviewStack_{};
+    DdrFilePreview* ddrFilePreview_{};
+    QWidget *dacEditor_{},*dacModeSelector_{},*dacPeriodicFields_{},*dacBramFields_{},*dacDutyField_{},
+            *dacBramActions_{},*ddrActions_{};
+    enum class DacMode {Periodic,Raw,Csv,Designed};
+    DacMode dacMode_=DacMode::Periodic;
+    QButtonGroup* dacModes_{};
+    QComboBox* dacEngine_{};
+    struct DdrDraft {QString path;double rate=10000;bool loop=false;};
+    std::array<DdrDraft,4> ddrDrafts_{};
+    std::shared_ptr<const DdrPreviewData> designedWaveform_;
+    void useDesignedWaveform(std::shared_ptr<const DdrPreviewData> data);
+    bool dacDdrMode()const{return dacMode_!=DacMode::Periodic||dacEngine_->currentIndex()==1;}
+    void selectDacMode(DacMode mode);
+    QLabel *dacSelectionSummary_{},*dacConfigSummary_{},*dacCommandSummary_{},*dacValidation_{};
     QPushButton *dacLoadArm_{},*dacLoadStart_{},*dacStartSelected_{},*dacStopSelected_{},*dacStopAll_{},*dacSelectActive_{};
     std::array<QPushButton*,32> dacActivity_{};
     std::array<QPushButton*,4> dacRowSelectors_{};
@@ -97,17 +115,16 @@ class MercuryGui : public QMainWindow {
     DacController::Clock::time_point dacNextPaint_{};
     std::uint64_t dacUiRevision_=0;
     bool dacDraftValid_=false;
-    QWidget* ddrPanel_{};
-    QComboBox* ddrSource_{};
+    QWidget *ddrPanel_{},*ddrFileRow_{},*ddrSamplesField_{},*ddrRateField_{};
     QSpinBox* ddrSamples_{};
     QDoubleSpinBox* ddrRate_{};
-    QCheckBox* ddrLoop_{};
+    QCheckBox *ddrLoop_{},*ddrAutoRate_{};
     QLineEdit* ddrFile_{};
     QPushButton* ddrBrowse_{},*ddrUpload_{},*ddrQuery_{},*ddrStop_{},*ddrCancel_{};
     QLabel* ddrInfo_{},*ddrStatus_{};
     QProgressBar* ddrProgress_{};
-    QWidget* buildDdrPanel(QWidget* parent);
     void refreshDdrPanel();
+    void refreshDdrPreview(bool reload=false);
     void uploadDdr();
     void queryDdr();
     void stopDdr(std::uint32_t mask);

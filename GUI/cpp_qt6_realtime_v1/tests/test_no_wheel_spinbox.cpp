@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 #include "no_wheel_spinbox.hpp"
+#include "frontend_numeric_locale.hpp"
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QLineEdit>
 #include <QtGui/QKeyEvent>
@@ -42,8 +43,22 @@ void verify(Box& box){
 }
 int main(int argc,char** argv){
     QApplication app(argc,argv);
+    QLocale::setDefault(QLocale(QLocale::Italian,QLocale::Italy));
+    xu5::configureFrontendNumericLocale();
+    assert(QLocale().decimalPoint()==QStringLiteral("."));
+    assert(QLocale().toString(10000.125,'f',3)==QStringLiteral("10000.125"));
     guitheme::NoWheelSpinBox integer;
     guitheme::NoWheelDoubleSpinBox decimal;
     verify(integer);verify(decimal);
+    decimal.setRange(0.004,684931.507);
+    decimal.setDecimals(3);
+    decimal.setKeyboardTracking(false);
+    decimal.setValue(10000);
+    auto* edit=decimal.findChild<QLineEdit*>();
+    assert(edit&&decimal.text()==QStringLiteral("10000.000"));
+    edit->setText(QStringLiteral("50000.125"));
+    assert(decimal.hasAcceptableInput());
+    decimal.interpretText();
+    assert(decimal.value()==50000.125);
     return 0;
 }

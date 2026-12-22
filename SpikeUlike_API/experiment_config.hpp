@@ -168,17 +168,18 @@ struct ExperimentFile {
             }else e.scale.fill(real(v,"adc_full_scale_v",0,100));
         }
         const auto s=object(required(root,"stimulation"),"stimulation");
-        keys(s,{"dac","channel","waveform","frequency_hz","amplitude_v","samples_per_cycle","full_scale_v","pulse_duty_pct"});
+        keys(s,{"dac","channel","waveform","frequency_hz","amplitude_v","offset_v","samples_per_cycle","full_scale_v","pulse_duty_pct"});
         auto& d=e.plan.dac;
         d.dac=integer(required(s,"dac"),"dac",1,4);d.channel=integer(required(s,"channel"),"channel",0,7);
         d.waveform=wave(string(required(s,"waveform"),"waveform"));
         d.frequencyHz=real(required(s,"frequency_hz"),"frequency_hz",.000001,1e8);
         d.amplitudeV=real(required(s,"amplitude_v"),"amplitude_v",0,100);
+        if(s.contains("offset_v"))d.offsetV=real(s.value("offset_v"),"offset_v",0,100);
         d.samples=integer(required(s,"samples_per_cycle"),"samples_per_cycle",1,125);
         d.fullScaleV=real(required(s,"full_scale_v"),"full_scale_v",.001,100);
         if(s.contains("pulse_duty_pct"))d.dutyPct=real(s.value("pulse_duty_pct"),"pulse_duty_pct",.01,99.99);
         (void)dacPeriod(d.clockHz,d.frequencyHz,d.samples);
-        (void)dacWaveform(d.waveform,d.samples,d.amplitudeV,d.fullScaleV,d.dutyPct);
+        (void)dacWaveform(d.waveform,d.samples,d.amplitudeV,d.fullScaleV,d.dutyPct,d.offsetV);
         const auto t=object(required(root,"timing"),"timing");keys(t,{"baseline_ms","stimulation_ms","recovery_ms"});
         e.plan.preMs=integer(required(t,"baseline_ms"),"baseline_ms",0,3600000);
         e.plan.stimMs=integer(required(t,"stimulation_ms"),"stimulation_ms",100,3600000);
@@ -203,7 +204,7 @@ struct ExperimentFile {
         return {{"schema_version",2},{"name",name},{"programming",p},
             {"acquisition",acquisition(plan.selection,scale)},
             {"stimulation",QJsonObject{{"dac",d.dac},{"channel",d.channel},{"waveform",waveName(d.waveform)},
-                {"frequency_hz",d.frequencyHz},{"amplitude_v",d.amplitudeV},{"samples_per_cycle",d.samples},
+                {"frequency_hz",d.frequencyHz},{"amplitude_v",d.amplitudeV},{"offset_v",d.offsetV},{"samples_per_cycle",d.samples},
                 {"full_scale_v",d.fullScaleV},{"pulse_duty_pct",d.dutyPct}}},
             {"timing",QJsonObject{{"baseline_ms",plan.preMs},{"stimulation_ms",plan.stimMs},{"recovery_ms",plan.postMs}}},
             {"output",QJsonObject{{"directory",outputReference},{"prefix",prefix}}}};

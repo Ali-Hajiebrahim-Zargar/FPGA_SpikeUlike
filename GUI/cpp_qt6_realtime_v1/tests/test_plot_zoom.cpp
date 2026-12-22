@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 #include "plot_zoom.hpp"
+#include "replay_pdf_axes.hpp"
 #include <cassert>
 #include <cmath>
 #include <limits>
@@ -13,6 +14,23 @@ static void bounded(Axis domain,Axis current){
     assert(current.start+current.span<=domain.start+domain.span+1e-10);
 }
 int main(){
+    // Publication axis labels use the original extent with readable ticks.
+    {
+        using namespace xu5::replaypdf;
+        const auto ticks=niceTicks(0,12.285757935-7.272094738,6);
+        assert(ticks.step==1&&ticks.decimals==0&&ticks.values.size()==6);
+        assert(ticks.values.front()==0&&ticks.values.back()==5);
+        const auto volts=niceTicks(.425,1.375,4);
+        assert(near(volts.step,.25)&&volts.decimals==2&&volts.values.size()==4);
+        assert(near(volts.values.front(),.5)&&near(volts.values.back(),1.25));
+        const auto negative=niceTicks(-.05,1.85,4);
+        assert(near(negative.step,.5)&&negative.values.front()==0&&negative.values.back()==1.5);
+        const auto narrowTicks=niceTicks(.90001,.90007,4);
+        assert(narrowTicks.values.size()>=2&&narrowTicks.decimals>=5);
+        for(double v:narrowTicks.values)assert(v>=.90001-1e-10&&v<=.90007+1e-10);
+        assert(niceTicks(1,1,6).values.empty());
+        assert(timeUnit(5).factor==1&&timeUnit(.02).factor==1000&&timeUnit(.00004).factor==1000000);
+    }
     const Axis time{-5,5},voltage{-0.05,1.9};
     assert(wheelFactor(0,0)==1);
     assert(pinchFactor(0)==1);

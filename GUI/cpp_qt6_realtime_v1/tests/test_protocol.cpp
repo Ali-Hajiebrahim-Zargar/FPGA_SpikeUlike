@@ -315,6 +315,26 @@ int main(){
     AdcCapture v4adc;HpuCapture v4hpu;
     assert(parseDatagram(tm4.data(),tm4.size(),f));v4adc.ingest(f,1e-6,0);
     assert(v4adc.stats().lastTime==t64&&v4adc.recent(1,1)[0].code==0xabc);
+    // Raw live plots must keep the actual FPGA times, not an evenly spaced
+    // sample index or the host's receive time. Include a gap, late packet,
+    // and two samples at the same FPGA timestamp.
+    AdcCapture v4rawCapture;TimestampManager v4rawClock;
+    const std::array<std::uint64_t,5> tickOffsets{{0,100000000,250000000,225000000,250000000}};
+    for(std::size_t i=0;i<tickOffsets.size();++i){
+        Frame packet=f;packet.timestamp=t64+tickOffsets[i];packet.payload={1,0,Byte(i+1)};
+        const auto wire=rebuildRaw(packet);Frame decoded;
+        assert(parseDatagram(wire.data(),wire.size(),decoded));
+        const auto seconds=v4rawClock.seconds(v4rawClock.advance(decoded.timestamp,V4,ps,1+i*1000000000ULL));
+        v4rawCapture.ingest(decoded,1e-6,seconds);
+    }
+    const auto v4rawWindow=v4rawCapture.window(1,2.5,2.5,1,DisplayReduction::Raw,1);
+    const std::array<double,5> expectedTimes{{0.,1.,2.25,2.5,2.5}};
+    const std::array<std::uint16_t,5> expectedCodes{{1,2,4,3,5}};
+    assert(v4rawWindow.samples.size()==expectedTimes.size());
+    for(std::size_t i=0;i<expectedTimes.size();++i){
+        assert(std::abs(v4rawWindow.samples[i].t-expectedTimes[i])<1e-12);
+        assert(v4rawWindow.samples[i].code==expectedCodes[i]);
+    }
     Frame v4event=f;v4event.source=HPU;v4event.timestamp=t64+4;v4event.payload={0x40,0,0,0,2};
     v4hpu.ingest(v4event,1e-6,v4clock.seconds(4));
     assert(v4hpu.recent(1)[0].fpgaTime==t64+4);

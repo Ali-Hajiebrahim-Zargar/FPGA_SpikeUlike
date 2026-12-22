@@ -138,6 +138,20 @@ The Signal Replay tab opens completed XU5SIG1 or XU5SIG2 (.xu5sig) recordings. C
 
 Export CSV (raw samples) reads the original file independently of the preview, with scopes selected channel/interval, all channels/interval, or all channels/full recording. Each row represents one original recorded sample, with columns time_s, host_time_ns, fpga_timestamp, tick_ps, sequence, version, adc, channel, raw_code, voltage_v. The time basis is the one selected at file open. Voltage is computed from user-entered full scale times code/4096, because VREF/RANGE are not stored in the binary file. CSV is streamed in bounded chunks to an atomic QSaveFile; cancel/error does not commit a partial destination. Recording remains binary for throughput. CSV export never downsamples and does not send hardware commands. FPGA time extends rollover assuming gaps and reordering below half the counter period and preserves late timestamps. Detected ambiguity or changed format/tick requires host receive time. Both time bases are packet/receive timing, not individual conversion timestamps. Network loss or recording failures cannot be recovered by export.
 
+**Save DAC waveform CSV** is a separate Signal Replay export for exactly one selected
+ADC track over the selected segment (use Full to select the entire recording).
+It writes only `time_s,voltage_v`, with the first chronological sample at zero
+and original calibrated voltages in the GUI DAC range of 0..1.8 V. It uses the
+active replay clock, retains irregular intervals and gaps, and performs no
+resampling or clipping. It keeps the last original record at each duplicate
+timestamp and reports the removed count. Chronological recordings stream in
+bounded chunks; if the selected ADC segment actually has late
+timestamps, it is sorted with a 4,194,304-sample memory bound (choose a shorter
+segment if exceeded). Out-of-range voltages and fewer than two distinct
+timestamps are rejected without committing a partial CSV. Import the file in
+DAC > Custom CSV and choose the desired playback rate.
+
+
 ### Live recording monitor
 The Recording tab opens automatically for new GUI unified sessions and reuses TraceWidget, AdcDisplayControls, ChannelCapture reduction and eventui::Raster. It displays only accepted selected records in a bounded preview (20,000 recent raw samples per selected ADC channel plus up to 60 s of 1 ms reduced ADC history, 100,000 AER events total). No growing-file reads or extra hardware commands. Shared FPGA telemetry time starts at the earliest accepted record; late timestamps retain their actual time. Manual history clears do not affect the preview. Plot pause and zoom are display-only; individual zoom freezes the corresponding view. The finalized preview is retained until a new session starts. Open in Signal Replay loads the saved file. Headless callers can opt in via the fourth startUnifiedRecording argument; default is off. Preview retention is not a recording completeness guarantee. Cross-source hardware synchronization and synchronized interactive zoom are not implemented.
 

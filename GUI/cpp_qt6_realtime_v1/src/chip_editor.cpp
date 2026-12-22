@@ -7,7 +7,6 @@
 #include "full_area_checkbox.hpp"
 #include <QtCore/QDir>
 #include <QtCore/QFileInfo>
-#include <QtCore/QLocale>
 #include <QtCore/QVariant>
 #include <QtGui/QPalette>
 #include <QtCore/QStringList>
@@ -498,7 +497,7 @@ struct ChipEditor::Impl {
             auto color=block==Block(i)?accents[i]:mix(theme.panel,accents[i],.55);
             segment->setStyleSheet("background:"+color.name()+";border:0;border-radius:3px;padding:0;");
             segment->setToolTip(titles[i]+" · "+n(widths[i])+" bits");map->addWidget(segment,widths[i]);connectButton(segment,[this,i](){choose(Block(i));});
-            auto* c=new Card;c->theme=theme;c->accent=accents[i];c->large=true;c->title=titles[i];c->metric=QLocale(QLocale::English).toString(widths[i]);c->selected=block==Block(i);
+            auto* c=new Card;c->theme=theme;c->accent=accents[i];c->large=true;c->title=titles[i];c->metric=QString::number(widths[i]);c->selected=block==Block(i);
             auto modified=changeCount(first,widths[i]);first+=widths[i];c->modified=modified>0;c->subtitle=n(counts[i])+" instances"+(modified?" · "+n(modified)+" changed":"");
             c->setAccessibleName(c->title);blocks->addWidget(c,int(i/cols),int(i%cols));QObject::connect(c,&QAbstractButton::clicked,self,[this,i](){choose(Block(i));});
         }

@@ -137,7 +137,7 @@ QWidget* MercuryGui::buildAdc(){
             if(i<0||std::size_t(i)>=AdcSignals.size())return;
             const auto& sig=AdcSignals[std::size_t(i)];
             const auto q=system_.adcTiming(sig.adc,sig.channel);
-            QString result=QString("Up to %1 retained raw samples; FPGA telemetry time, not conversion time.\n\n"
+            QString result=QString("Up to %1 retained raw samples; FPGA timestamps (V4: conversion start; legacy: telemetry time).\n\n"
                                    "Samples: %2 | Span: %3 s\nRepeated timestamps: %4 | Backward arrivals: %5")
                 .arg(qulonglong(AdcTimingSnapshotLimit)).arg(qulonglong(q.samples)).arg(q.spanSeconds,0,'g',6)
                 .arg(qulonglong(q.repeatedTimes)).arg(qulonglong(q.backwardSteps));
@@ -403,7 +403,14 @@ void MercuryGui::showAdcRates(){
         rates[i]->setSingleStep(1000);grid->addWidget(rates[i],i+1,1);
         auto* actions=new QWidget;auto* row=new QVBoxLayout(actions);row->setContentsMargins(0,0,0,0);row->setSpacing(3);
         apply[i]=btn("Apply",dialog,[this,dialog,adc,rate=rates[i]](){
-            try{session_.requireManualOperation();acquisition_.setChannelRate(adc,rate->value());updateAcquisitionUi();}
+            try{
+                session_.requireManualOperation();
+                if(!rate->hasAcceptableInput())throw std::invalid_argument("Enter a valid sampling rate using a decimal point (.)");
+                // Keyboard tracking is disabled; commit pending text even on
+                // platforms where clicking a button does not take input focus.
+                rate->interpretText();
+                acquisition_.setChannelRate(adc,rate->value());updateAcquisitionUi();
+            }
             catch(const std::exception& e){errorBox(dialog,errorString(e));}
         });
         defaults[i]=btn("Default",dialog,[this,dialog,adc](){
@@ -411,6 +418,7 @@ void MercuryGui::showAdcRates(){
             catch(const std::exception& e){errorBox(dialog,errorString(e));}
         });
         defaults[i]->setToolTip("Restore firmware reset conversion period (1000 ticks), not a fixed per-channel rate.");
+        apply[i]->setAutoDefault(false);defaults[i]->setAutoDefault(false);
         row->addWidget(apply[i]);row->addWidget(defaults[i]);grid->addWidget(actions,i+1,2);
         queued[i]=visualLabel("Unknown","muted");queued[i]->setWordWrap(true);grid->addWidget(queued[i],i+1,3);
         readbacks[i]=visualLabel("Not read","muted");readbacks[i]->setWordWrap(true);grid->addWidget(readbacks[i],i+1,4);

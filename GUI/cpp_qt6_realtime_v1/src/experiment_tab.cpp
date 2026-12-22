@@ -167,9 +167,9 @@ void MercuryGui::refreshExperimentSetup(){
         const auto preview=system_.previewDac(config);
         const auto step=preview.period/config.clockHz;
         const auto frequency=1./(step*config.samples);
-        setText(experimentDacSummary_,QString("%1 / %2 | %3\n%4 Hz | %5 V | %6 samples")
+        setText(experimentDacSummary_,QString("%1 / %2 | %3\n%4 Hz | %5 V amplitude | %6 V offset | %7 samples")
             .arg(QString("DAC%1").arg(config.dac),QString(QChar(char('A'+config.channel))),dacWave_->currentText())
-            .arg(frequency,0,'g',6).arg(config.amplitudeV).arg(config.samples));
+            .arg(frequency,0,'g',6).arg(config.amplitudeV).arg(config.offsetV).arg(config.samples));
         if(experimentWaveform_&&(preview.samples!=experimentPreviewSamples_||step!=experimentPreviewStep_||
            config.fullScaleV!=experimentPreviewScale_)){
             std::vector<QPointF> points;points.reserve(preview.samples.size());
@@ -248,8 +248,10 @@ void MercuryGui::loadExperimentConfig(){
             return v>=box->minimum()&&v<=box->maximum()&&
                 std::abs(std::round(v*factor)/factor-v)<=1e-12*std::max(1.,std::abs(v));
         };
-        if(!representable(dacFreq_,d.frequencyHz)||!representable(dacAmp_,d.amplitudeV)||
-           !representable(dacScale_,d.fullScaleV)||!representable(dacDuty_,d.dutyPct))
+        if(d.fullScaleV!=GuiDacFullScaleV)
+            throw std::invalid_argument("Experiment DAC full_scale_v must be 1.8 V in this GUI");
+        if(!representable(dacFreq_,d.frequencyHz)||!representable(dacAmp_,d.amplitudeV)||!representable(dacOffset_,d.offsetV)||
+           !representable(dacDuty_,d.dutyPct))
             throw std::invalid_argument("DAC values exceed the GUI field precision; use the CLI or adjust the configuration");
         if(e.plan.program){
             const bool loaded=e.chipDirectory.empty()
@@ -257,12 +259,16 @@ void MercuryGui::loadExperimentConfig(){
                 :chipEditor_->loadConfiguration(e.chipDirectory);
             if(!loaded)return;
         }
+        // This experiment format describes BRAM stimulation. Never load a
+        // recipe into a hidden editor while a DDR waveform is selected.
+        {const QSignalBlocker engineBlock(dacEngine_);dacEngine_->setCurrentIndex(0);}
+        selectDacMode(DacMode::Periodic);
         setDacSelection(std::uint32_t(1)<<(8*(d.dac-1)+d.channel));
         {
-            const QSignalBlocker b1(dacWave_),b2(dacSamples_),b3(dacFreq_),b4(dacAmp_),b5(dacScale_),b6(dacDuty_),b7(dacReset_);
+            const QSignalBlocker b1(dacWave_),b2(dacSamples_),b3(dacFreq_),b4(dacAmp_),b5(dacDuty_),b6(dacReset_),b7(dacOffset_);
             dacWave_->setCurrentIndex(int(d.waveform));dacSamples_->setValue(d.samples);
-            dacFreq_->setValue(d.frequencyHz);dacAmp_->setValue(d.amplitudeV);
-            dacScale_->setValue(d.fullScaleV);dacDuty_->setValue(d.dutyPct);dacReset_->setChecked(true);
+            dacFreq_->setValue(d.frequencyHz);dacAmp_->setValue(d.amplitudeV);dacOffset_->setValue(d.offsetV);
+            dacDuty_->setValue(d.dutyPct);dacReset_->setChecked(true);
         }
         experimentSelection_=e.plan.selection;
         experimentProgram_->setChecked(e.plan.program);experimentSettle_->setValue(e.plan.settleMs);

@@ -2,6 +2,7 @@
 #undef NDEBUG
 #endif
 #include "signal_replay.hpp"
+#include "ddr_samples.hpp"
 #include "signal_recording.hpp"
 #include "replay_demo.hpp"
 #include "replay_playback.hpp"
@@ -32,6 +33,22 @@ int main(){
     assert(std::count(text.begin(),text.end(),'\n')==1002);
     assert(text.find("time_s,host_time_ns,fpga_timestamp,tick_ps,sequence,version,adc,channel,raw_code,voltage_v\n")==0);
     assert(text.find(",1,1,4095,")!=std::string::npos);
+    // DAC CSV export preserves the original selected channel samples and
+    // rebases a nonzero segment. Round-trip through the actual DAC importer.
+    const auto dacPath=std::filesystem::path(path.string()+".csv");
+    {
+        std::ofstream out(dacPath);
+        const auto result=r.exportDacCsv(out,1,4,5,1.8,1.8);
+        assert(result.samples==1001&&result.duplicates==0);
+    }
+    {
+        std::vector<DdrTimestampedPoint> source;
+        const auto wave=readTimestampedDdrSamples(dacPath,1.8,{}, {},&source);
+        assert(wave.period==100000&&wave.samples.size()==1001);
+        assert(source.front().time==0&&std::abs(source.back().time-1.)<1e-12);
+        assert(wave.samples[500]==65519&&wave.samples[0]==1600);
+    }
+    std::filesystem::remove(dacPath);
     std::ostringstream group;
     assert(r.exportCsv(group,0,4,5,2.5)==2002);
     std::atomic<bool> cancel{true};bool rejected=false;
@@ -143,6 +160,69 @@ int main(){
         TimestampManager gap;gap.advance(1,V3,1000000,1000000000);
         bool ambiguous=false;try{gap.advance(2,V3,1000000,2200000000000ULL);}catch(const TimestampDiscontinuity&){ambiguous=true;}
         assert(ambiguous);
+    }
+    std::filesystem::remove(path);
+    // Mixed V4 recording with genuinely irregular, late and duplicate
+    // timestamps. Only one ADC is exported; last record wins on duplicates.
+    {
+        std::ofstream f(path,std::ios::binary);f.write("XU5SIG2\0",8);
+        Frame tm;tm.kind=Kind::Telemetry;tm.version=V4;
+        auto add=[&](std::uint64_t t,Byte source,Byte ch,std::uint32_t raw,std::uint64_t host){
+            tm.timestamp=1000000000ULL+t;tm.source=source;
+            const auto bytes=signalRecord(tm,1000000000ULL+host,10000,ch,raw);
+            f.write(reinterpret_cast<const char*>(bytes.data()),bytes.size());
+        };
+        add(0,5,1,4095,0);
+        add(100000,6,3,0,1000000);
+        add(300000,6,3,3072,2000000);
+        add(200000,6,3,1024,3000000);
+        add(200000,6,3,2048,3000000);
+        add(450000,6,3,1024,4000000);
+        add(500000,9,0,2,5000000);
+    }
+    {
+        SignalReplay late(path,ReplayClock::Fpga);
+        const int track=replayAdcTrack(2,3);
+        assert(late.backward()==2);
+        {
+            std::ofstream out(dacPath);
+            const auto result=late.exportDacCsv(out,track,.0005,late.duration(),1.8,1.8);
+            assert(result.samples==4&&result.duplicates==1);
+        }
+        {
+            std::ifstream in(dacPath);std::string header;std::getline(in,header);
+            assert(header=="time_s,voltage_v");
+        }
+        std::vector<DdrTimestampedPoint> source;
+        const auto wave=readTimestampedDdrSamples(dacPath,1.8,100000,{},&source);
+        assert(source.size()==4&&source[0].time==0&&source[0].voltage==0);
+        assert(std::abs(source[1].time-.001)<1e-12&&source[1].voltage==.9);
+        assert(std::abs(source[2].time-.002)<1e-12&&source[2].voltage==1.35);
+        assert(std::abs(source[3].time-.0035)<1e-12&&source[3].voltage==.45);
+        assert(wave.samples.size()==5&&wave.samples.front()==0&&wave.samples.back()==16384);
+        assert(wave.samples[1]==32768&&wave.samples[2]==49151);
+        std::filesystem::remove(dacPath);
+        // Host basis is streaming and uses the same duplicate policy.
+        SignalReplay host(path,ReplayClock::Host);
+        {
+            std::ostringstream csv;
+            const auto result=host.exportDacCsv(csv,track,0,host.duration(),1.8,1.8);
+            assert(result.samples==4&&result.duplicates==1);
+            const auto data=csv.str();
+            assert(std::count(data.begin(),data.end(),'\n')==5);
+        }
+        auto reject=[&](int id,double a,double b,double scale,const std::atomic<bool>* flag=nullptr){
+            std::ostringstream csv;bool failed=false;
+            try{late.exportDacCsv(csv,id,a,b,scale,1.8,flag);}catch(const std::exception&){failed=true;}
+            assert(failed);
+        };
+        reject(track,0,late.duration(),2.5); // 3072 / 4096 * 2.5 > 1.8 V
+        reject(replayAerTrack(2),0,late.duration(),1.8);
+        reject(0,0,late.duration(),1.8);
+        reject(track,0,.0015,1.8); // only one timestamp in interval
+        reject(track,0,.0005,1.8); // no samples
+        reject(track,0,late.duration(),0);
+        reject(track,0,late.duration(),1.8,&cancel);
     }
     std::filesystem::remove(path);
     // A selected but silent address must produce an empty, valid track.

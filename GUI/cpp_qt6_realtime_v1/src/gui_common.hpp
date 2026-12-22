@@ -108,6 +108,8 @@
 
 
 namespace xu5gui {
+// Fixed DAC conversion range for this GUI; the hardware API is configurable.
+inline constexpr double GuiDacFullScaleV=1.8;
 using namespace xu5;
 inline QString sh(std::uint64_t n, int width=2){return "0x"+QString("%1").arg(qulonglong(n),width,16,QChar('0')).toUpper();}
 inline QString signalString(std::string_view value){return QString::fromUtf8(value.data(),qsizetype(value.size()));}

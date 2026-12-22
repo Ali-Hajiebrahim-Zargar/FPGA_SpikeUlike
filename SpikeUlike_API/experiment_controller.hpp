@@ -102,7 +102,7 @@ class ExperimentController {
         const auto bits=QByteArray::fromStdString(plan_.bits);
         QJsonObject dac{{"id",plan_.dac.dac},{"channel",plan_.dac.channel},
             {"waveform",int(plan_.dac.waveform)},{"frequency_hz",plan_.dac.frequencyHz},
-            {"amplitude_v",plan_.dac.amplitudeV},{"samples",plan_.dac.samples},
+            {"amplitude_v",plan_.dac.amplitudeV},{"offset_v",plan_.dac.offsetV},{"samples",plan_.dac.samples},
             {"full_scale_v",plan_.dac.fullScaleV},{"clock_hz",plan_.dac.clockHz},
             {"duty_pct",plan_.dac.dutyPct},{"arm_only",true},{"reset_phase",true}};
         QJsonObject root{{"status",status},{"error",QString::fromStdString(error_)},

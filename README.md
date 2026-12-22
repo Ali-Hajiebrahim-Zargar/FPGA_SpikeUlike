@@ -1,18 +1,24 @@
+> **December 22, 2026 release**
+>
+> Updated Windows GUI with Waveform Designer, DDR integration, CSV tools and vector PDF export.
+> All 29 automated tests passed. Physical operation confirmed by the operator.
+> FPGA SPI 5 MHz and Cortex-A53 firmware are unchanged.
+
 # SpikeUlike FPGA - Phase 2 Updated Release
 
-**December 17, 2026**
+**December 22, 2026**
 
 ## Release status
 
 - FPGA implementation: PASS
 - Firmware compilation: PASS
 - Windows GUI compilation: PASS
-- Automated GUI and API tests: 26/26 PASS
+- Automated GUI and API tests: 29/29 PASS
 - Physical Ethernet communication: PASS
 - Command and telemetry DMA: PASS
 - ASIC programming: operator confirmed PASS
 
-## ADC SPI timing correction (December 17, 2026)
+## ADC SPI timing correction (December 22, 2026)
 
 - AD7266 SPI clock reduced from 12.5 MHz to 5 MHz.
 - SPI half-period increased from 40 ns to 100 ns.
@@ -97,7 +103,7 @@ Host software integration reference:
 
 https://github.com/alfadi01/FPGA_SpikeUlike
 
-Commit: 2f2fbcdeaa52719b9fc103c3c2f22b9bc0e2c57a
+Commit: 7b6314997182edfcc7af7c4dae70d6a00f96c6d8
 
 The upstream repository was not modified.
 
@@ -112,7 +118,7 @@ and long-duration stability testing remain outstanding.
 ## Historical development documentation
 
 The following sections preserve the original development
-record. The December 17 update takes precedence where
+record. The December 22 update takes precedence where
 earlier release information differs.
 
 ---
@@ -1173,3 +1179,5 @@ The source snapshot represents the development state in which:
 - Vivado synthesis/implementation/bitstream generation completed successfully in the validated setup.
 - Vitis standalone lwIP application built successfully.
 - The board booted from microSD and established a 1 Gb/s Ethernet link.
+
+[Complete Windows release documentation](docs/phase2-windows-release-20261222.md)

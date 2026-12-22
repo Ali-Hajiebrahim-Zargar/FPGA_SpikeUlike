@@ -3,6 +3,7 @@
 #include "trace_widget.hpp"
 #include "recording_monitor.hpp"
 #include "signal_replay_page.hpp"
+#include "waveform_designer.hpp"
 
 namespace xu5gui {
 MercuryGui::MercuryGui(ApplicationSession& session)
@@ -69,6 +70,7 @@ void MercuryGui::buildInterface(){
     };
     addPage(buildConnection(),"Board Connection");
     addPage(buildSpike(),"Spikeulike");dacTab_=tabs_->count();addPage(buildDac(),"DAC");
+    addPage(new WaveformDesigner([this](auto data){useDesignedWaveform(std::move(data));}),"Waveform Designer");
     addPage(buildAdc(),"Signal Monitor");addPage(buildHpu(),"HPU Core");
     experimentTab_=tabs_->count();addPage(buildExperiment(),"Experiment");
     recordingTab_=tabs_->count();addPage(buildRecording(),"Recording");

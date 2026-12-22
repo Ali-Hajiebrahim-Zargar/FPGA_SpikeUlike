@@ -24,7 +24,7 @@ namespace xu5 {
 struct AdcDisplaySettings {
     int units=2, method=0; // Seconds, Min / Max
     double duration=5.0, rate=100.0;
-    bool autoRate=false, autoY=false;
+    bool autoRate=false, autoY=false, sampleDots=false;
     double seconds()const{return duration*(units==0?1e-3:units==1?1e-6:1.0);}
     double displayRate()const{return method==3||autoRate?0.0:rate;}
     DisplayReduction reduction()const{return method==0?DisplayReduction::MinMax:
@@ -41,7 +41,7 @@ class AdcDisplayControls : public QWidget {
 public:
     QComboBox *units{},*method{};
     QDoubleSpinBox *duration{},*rate{};
-    QCheckBox *autoRate{},*autoY{},*pause{};
+    QCheckBox *autoRate{},*autoY{},*pause{},*sampleDots{};
     explicit AdcDisplayControls(QWidget* parent=nullptr,bool compact=false):QWidget(parent){
         QGridLayout* layout=nullptr;
         if(compact){
@@ -69,10 +69,12 @@ public:
         method->setSizePolicy(QSizePolicy::Minimum,QSizePolicy::Fixed);
         autoY=new guitheme::FullAreaCheckBox("Auto Y");pause=new guitheme::FullAreaCheckBox("Pause");
         autoY->setToolTip("Fit Y to measured samples instead of the default -0.05 to 1.85 V range.");
+        sampleDots=new guitheme::FullAreaCheckBox("Sample dots");
+        sampleDots->setToolTip("Draw a dot at every retained received sample using its FPGA timestamp. Enables Raw mode; reduced or averaged points are not marked. Resume a paused view to load raw samples.");
         // Keep the label, value, unit/reduction and toggles in aligned columns.
         // Let the application theme control input heights and arrow padding.
         // In particular, do not force a spin box or combo box below its size hint.
-        for(auto* check:{autoRate,autoY,pause}){
+        for(auto* check:{autoRate,autoY,pause,sampleDots}){
             check->setMinimumWidth(std::max(check->sizeHint().width(),
                 check->fontMetrics().horizontalAdvance(check->text())+32));
             check->setSizePolicy(QSizePolicy::Minimum,QSizePolicy::Fixed);
@@ -90,6 +92,7 @@ public:
             group({windowLabel,duration,units});
             group({rateLabel,rate,autoRate});
             group({method,autoY,pause});
+            group({sampleDots});
         }else{
             layout->addWidget(windowLabel,0,0);
             layout->addWidget(duration,0,1);
@@ -100,10 +103,21 @@ public:
             layout->addWidget(rateLabel,1,0);
             layout->addWidget(rate,1,1);
             layout->addWidget(method,1,2);
-            layout->addWidget(autoRate,1,3,Qt::AlignLeft);
+            auto* rateToggles=new QHBoxLayout;rateToggles->setContentsMargins(0,0,0,0);rateToggles->setSpacing(9);
+            rateToggles->addWidget(autoRate);rateToggles->addWidget(sampleDots);rateToggles->addStretch();
+            layout->addLayout(rateToggles,1,3);
         }
         connect(autoRate,&QCheckBox::toggled,this,[this](bool){updateEnabled();});
-        connect(method,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int){updateEnabled();});
+        // Mark only actual raw samples, never synthetic display bins. Each user
+        // action emits one shared settings change, including the mode switch.
+        connect(sampleDots,&QCheckBox::toggled,this,[this](bool on){
+            if(on&&method->currentIndex()!=3){const QSignalBlocker block(method);method->setCurrentIndex(3);}
+            updateEnabled();
+        });
+        connect(method,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int index){
+            if(index!=3){const QSignalBlocker block(sampleDots);sampleDots->setChecked(false);}
+            updateEnabled();
+        });
         autoRate->setToolTip("Choose display bin count from plot width");
         rate->setToolTip("Target display bins per second; capped at 2000 bins per plot. Older history has 1 ms resolution. Min / Max may emit two points per bin.");
         pause->setToolTip("Freeze this view only; acquisition and file recording continue");
@@ -113,19 +127,20 @@ public:
     void addCompactAccessory(QWidget* widget){if(compactLayout_)compactLayout_->addWidget(widget);}
     AdcDisplaySettings settings()const{
         return {units->currentIndex(),method->currentIndex(),
-                duration->value(),rate->value(),autoRate->isChecked(),autoY->isChecked()};
+                duration->value(),rate->value(),autoRate->isChecked(),autoY->isChecked(),sampleDots->isChecked()};
     }
     // Updating a peer view must not trigger a new settings change.
     void setSettings(const AdcDisplaySettings& s){
-        const QSignalBlocker b(units),c(method),d(duration),e(rate),f(autoRate),g(autoY);
+        const QSignalBlocker b(units),c(method),d(duration),e(rate),f(autoRate),g(autoY),h(sampleDots);
         units->setCurrentIndex(s.units);method->setCurrentIndex(s.method);
         duration->setValue(s.duration);rate->setValue(s.rate);autoRate->setChecked(s.autoRate);autoY->setChecked(s.autoY);
+        sampleDots->setChecked(s.sampleDots&&s.method==3);
         updateEnabled();
     }
     void onSettingsChange(QObject* context,std::function<void()> changed){
         for(auto* box:{units,method})connect(box,QOverload<int>::of(&QComboBox::currentIndexChanged),context,[changed](int){changed();});
         for(auto* box:{duration,rate})connect(box,QOverload<double>::of(&QDoubleSpinBox::valueChanged),context,[changed](double){changed();});
-        for(auto* box:{autoRate,autoY})connect(box,&QCheckBox::toggled,context,[changed](bool){changed();});
+        for(auto* box:{autoRate,autoY,sampleDots})connect(box,&QCheckBox::toggled,context,[changed](bool){changed();});
     }
 };
 } // namespace xu5
