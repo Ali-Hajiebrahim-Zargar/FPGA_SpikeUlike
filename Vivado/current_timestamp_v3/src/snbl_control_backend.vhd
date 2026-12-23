@@ -33,7 +33,8 @@ entity snbl_control_backend is
         M_EPOCH_O : out std_logic_vector(31 downto 0);
         M_CLASS_O : out std_logic_vector(1 downto 0);
         M_TAXEL_O, M_UPSTREAM_ADDR_O : out std_logic_vector(6 downto 0);
-        MAP_VALID_O, MAP_BUSY_O : out std_logic
+        MAP_VALID_O, MAP_BUSY_O : out std_logic;
+        ACTIVE_EXTRA_O : out std_logic := '0'
     );
 end entity;
 
@@ -69,6 +70,7 @@ begin
     MANUAL_O <= manual;
     MAP_VALID_O <= map_valid;
     MAP_BUSY_O <= map_busy;
+    ACTIVE_EXTRA_O <= extra;
     pin_cfg <= '1' when state=PIN_FIRE and op=x"02" and RST_I='0' else '0';
     pin_arm <= '1' when state=PIN_FIRE and op=x"03" and RST_I='0' else '0';
     pin_disarm <= '1' when state=PIN_FIRE and op=x"04" and RST_I='0' else '0';
