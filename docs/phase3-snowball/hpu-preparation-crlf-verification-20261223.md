@@ -1,0 +1,5 @@
+# HPU timestamp preparation: CRLF verification correction
+
+Owner log 2026-12-23 at FPGA commit 2b8df6d5bc35070d18487449fdd44a2e8546b905: the pinned detached HPU worktree C:\FPGA\HPU_Core_Phase3_TS_20261223 was created; forward patch checks and application proceeded to the subsequent diff check. The latter reported 489 trailing-whitespace diagnostics exclusively in RXFIFO_HPU_ZYNQUPLUS.xci, showing CR at end of line (^M). Preparation did not emit its final pass marker.
+
+The updated launcher accepts -VerifyExisting to verify the existing tree without reapplying the patch, creating or deleting a worktree, or changing files. Git whitespace checking explicitly recognizes CR at end of line only for the local invocation; other default checks, reverse patch applicability, pinned HEAD, packaged timestamp ports and RX default checks remain required. No global Git settings, HPU patch content, FPGA RTL or phase 2 release changed. Verification pending owner execution; no BD acceptance or bitstream authorized.
