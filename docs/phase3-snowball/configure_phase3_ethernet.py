@@ -1,6 +1,7 @@
 # Copy only validated library sections, not device or generated hardware settings.
 import os
 import re
+import time
 from pathlib import Path
 import vitis
 
@@ -25,12 +26,28 @@ for key in ("lib_info", "lib_config"):
     a,b = section(updated,key)
     c,d = section(reference,key)
     updated = updated[:a] + reference[c:d].rstrip() + "\n" + updated[b:]
-path.with_suffix(".yaml.before-phase3").write_text(original,encoding="utf-8")
-path.write_text(updated,encoding="utf-8")
+backup = path.with_suffix(".yaml.before-phase3")
+if not backup.exists():
+    backup.write_text(original,encoding="utf-8")
+if updated != original:
+    path.write_text(updated,encoding="utf-8")
 print("PHASE3_BSP_LIBRARY_SECTIONS_IMPORTED",flush=True)
 client = vitis.create_client()
 try:
-    client.set_workspace(path=ws.as_posix())
+    # The preceding Vitis server may take time to release its workspace lock.
+    # Retry only that specific transient error; never remove a lock file.
+    for attempt in range(24):
+        try:
+            client.set_workspace(path=ws.as_posix())
+            break
+        except Exception as exc:
+            if "already in use" not in str(exc).lower():
+                raise
+            if attempt == 23:
+                raise RuntimeError("Workspace remains locked; close the Vitis session using this workspace.") from exc
+            print("PHASE3_WORKSPACE_LOCK_RETRY", attempt + 1, "/ 24", flush=True)
+            time.sleep(5)
+    print("PHASE3_WORKSPACE_OPENED", flush=True)
     platform = client.get_component(name="platform")
     domain = platform.get_domain(name="standalone_psu_cortexa53_0")
     result = domain.regenerate()
@@ -40,5 +57,8 @@ try:
     if "lwip220" not in str(domain.get_libs()):
         raise RuntimeError("lwip220 not registered")
 finally:
-    client.close()
+    if callable(getattr(client, "dispose", None)):
+        client.dispose()
+    else:
+        client.close()
 print("PHASE3_ETHERNET_BSP_READY",flush=True)

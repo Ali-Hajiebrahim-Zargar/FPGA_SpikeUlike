@@ -2,13 +2,16 @@ param(
     [Parameter(Mandatory=$true)][string]$FpgaArtifacts,
     [Parameter(Mandatory=$true)][string]$Output,
     [string]$Phase2Workspace='C:/p2v_1215_181605_995',
-    [string]$VitisBin='C:/Xilinx/2025.1/Vitis/bin'
+    [string]$VitisBin='C:/Xilinx/2025.1/Vitis/bin',
+    [switch]$ResumePlatform
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $FpgaArtifacts=(Resolve-Path $FpgaArtifacts).Path
 $Output=[IO.Path]::GetFullPath($Output)
-if (Test-Path $Output) { throw 'Output must be new' }
+if ($ResumePlatform) {
+    if (!(Test-Path -LiteralPath $Output -PathType Container)) { throw 'Resume output missing' }
+} elseif (Test-Path -LiteralPath $Output) { throw 'Output must be new' }
 $bit=Join-Path $FpgaArtifacts 'Mercury_XU5_Phase3.bit'
 $xsa=Join-Path $FpgaArtifacts 'Mercury_XU5_Phase3.xsa'
 $expectedBit='9D4EEB1A957E02149CB85B1365053B843B36E415AC0DA70EACB2ECF69551956A'
@@ -23,9 +26,24 @@ foreach ($candidate in @((Join-Path $VitisBin 'bootgen.bat'),(Join-Path $VitisBi
     if (Test-Path -LiteralPath $candidate) { $bootgen=$candidate; break }
 }
 if (!$bootgen) { throw 'Bootgen 2025.1 executable not found' }
-New-Item -ItemType Directory -Path $Output | Out-Null
 $ws=Join-Path $Output 'ws'
 $release=Join-Path $Output 'release'
+if ($ResumePlatform) {
+    $platformLog=Join-Path $Output '01-platform.log'
+    $ethernetLog=Join-Path $Output '02-ethernet.log'
+    if (!(Test-Path -LiteralPath $platformLog) -or !(Test-Path -LiteralPath $ethernetLog)) { throw 'Missing prior stage logs' }
+    if ((Get-Content -LiteralPath $platformLog) -cnotcontains 'PHASE3_PLATFORM_CREATED') { throw 'No completed platform creation' }
+    $prior=Get-Content -LiteralPath $ethernetLog
+    if ($prior -cnotcontains 'PHASE3_BSP_LIBRARY_SECTIONS_IMPORTED' -or ($prior -join "\n") -notmatch 'already in use' -or $prior -ccontains 'PHASE3_ETHERNET_BSP_READY') { throw 'Resume supported only after the reported workspace-lock failure' }
+    if ((Test-Path -LiteralPath $release) -or (Test-Path -LiteralPath (Join-Path $Output '03-firmware.log')) -or (Test-Path -LiteralPath (Join-Path $ws 'lwip_echo_server'))) { throw 'Later build stage already exists; refusing this resume' }
+    $bsp=Join-Path $ws 'platform/psu_cortexa53_0/standalone_psu_cortexa53_0/bsp'
+    if (!(Test-Path -LiteralPath $bsp -PathType Container)) { throw 'Application BSP missing' }
+    $backup=Join-Path $Output ('02-ethernet.before-resume-' + [guid]::NewGuid().ToString('N') + '.log')
+    Copy-Item -LiteralPath $ethernetLog -Destination $backup
+    Write-Host "PHASE3_RESUMING_PLATFORM=$ws"
+} else {
+    New-Item -ItemType Directory -Path $Output | Out-Null
+}
 $fw=Join-Path $root 'Vitis/timestamp_v3_uart_off'
 $env:XU5_VITIS_WORKSPACE=$ws
 $env:PHASE3_XSA=$xsa
@@ -43,7 +61,9 @@ function Invoke-VitisStage([string]$Script,[string]$Marker,[string]$LogName) {
 }
 Push-Location $Output
 try {
-    Invoke-VitisStage 'create_phase3_platform.py' 'PHASE3_PLATFORM_CREATED' '01-platform.log'
+    if (!$ResumePlatform) {
+        Invoke-VitisStage 'create_phase3_platform.py' 'PHASE3_PLATFORM_CREATED' '01-platform.log'
+    }
     Invoke-VitisStage 'configure_phase3_ethernet.py' 'PHASE3_ETHERNET_BSP_READY' '02-ethernet.log'
     & (Join-Path $fw 'phy/Apply-XU5-PHY-Patch.ps1') -Workspace $ws -Install
     & (Join-Path $fw 'Disable-XU5-UART-Output.ps1') -Workspace $ws -Install

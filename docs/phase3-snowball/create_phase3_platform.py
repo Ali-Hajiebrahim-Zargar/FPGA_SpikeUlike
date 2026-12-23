@@ -16,7 +16,10 @@ try:
         domain_name="standalone_psu_cortexa53_0",
         architecture="64-bit", compiler="gcc")
 finally:
-    client.close()
+    if callable(getattr(client, "dispose", None)):
+        client.dispose()
+    else:
+        client.close()
 domain = ws / "platform/psu_cortexa53_0/standalone_psu_cortexa53_0"
 matches = list(domain.rglob("bsp.yaml"))
 if len(matches) != 1:
