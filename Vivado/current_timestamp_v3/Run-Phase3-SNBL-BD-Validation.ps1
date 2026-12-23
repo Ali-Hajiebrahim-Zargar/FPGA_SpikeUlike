@@ -1,0 +1,20 @@
+param([string]$VivadoBin='C:/Xilinx/2025.1/Vivado/bin',[string]$HpuRepo='C:/FPGA/HPU_Core',[Parameter(Mandatory=$true)][string]$Output)
+$ErrorActionPreference='Stop'
+if (Test-Path $Output) { throw 'Output directory must be new' }
+$Output=[IO.Path]::GetFullPath($Output)
+$HpuRepo=[IO.Path]::GetFullPath($HpuRepo)
+$vivado=Join-Path $VivadoBin 'vivado.bat'
+if (!(Test-Path $vivado)) { throw "Missing $vivado" }
+if (!(Test-Path $HpuRepo)) { throw "Missing HPU repository: $HpuRepo" }
+# Keep the existing Phase 1 acknowledgement guard; never set it here.
+if ($env:XU5_AH13_DEBUG_CONFIRMED -ne '1') { throw 'Existing AH13 verification acknowledgement missing (XU5_AH13_DEBUG_CONFIRMED=1). See prior validated board setup.' }
+New-Item -ItemType Directory -Path $Output | Out-Null
+Push-Location $Output
+try {
+    & $vivado -mode batch -source (Join-Path $PSScriptRoot 'validate_snbl_isolated_bd.tcl') -tclargs (Join-Path $Output 'project') $HpuRepo -log snbl_bd.log -journal snbl_bd.jou
+    if ($LASTEXITCODE -ne 0) { throw "Vivado BD validation failed: $LASTEXITCODE" }
+    if (!(Select-String -Path 'snbl_bd.log' -SimpleMatch 'PHASE3_SNBL_ISOLATED_BD_VALIDATION_PASS' -Quiet)) { throw 'Missing BD pass marker' }
+    if (Select-String -Path 'snbl_bd.log' -Pattern '^\s*ERROR:' -Quiet) { throw 'Vivado reported errors' }
+    Write-Host "REPORT_DIRECTORY=$Output"
+    Write-Host 'PHASE3_SNBL_BD_GATE_PASS'
+} finally { Pop-Location }

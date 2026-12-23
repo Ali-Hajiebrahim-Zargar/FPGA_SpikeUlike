@@ -61,6 +61,7 @@ set xu5_module_files {
     {AXIS_HPU_CONTROL_BRIDGE axis_hpu_control_bridge.vhd}
     {AXIS_HPU_TELEMETRY_ADAPTER axis_hpu_telemetry_adapter.vhd}
     {AD7266_SPI_SINE_MODEL ad7266_spi_sine_model.vhd}
+    {snbl_bd_isolated snbl_bd_isolated.vhd}
 }
 
 foreach xu5_pair $xu5_module_files {
@@ -214,6 +215,19 @@ if {![can_resolve_reference -verbose waveform_ddr_subsystem]} {
 
 puts "WAVEFORM_MODULE_PREFLIGHT_PASS"
 
+
+# SNBL internal VHDL-2008, with a legacy-language BD module reference.
+foreach name {
+    snbl_rx_decoder.vhd snbl_event_fifo.vhd snbl_rx_buffered.vhd
+    snbl_pin_controller.vhd snbl_address_mapper.vhd snbl_control_backend.vhd
+    axis_snbl_command_interface.vhd axis_snbl_telemetry_adapter.vhd snbl_core.vhd
+} {
+    set snbl_f [get_files -quiet [file join $xu5_rtl_dir $name]]
+    if {[llength $snbl_f] != 1} {error "Missing SNBL RTL: $name"}
+    set_property FILE_TYPE {VHDL 2008} $snbl_f
+}
+set_property FILE_TYPE VHDL [get_files -quiet [file join $xu5_rtl_dir snbl_bd_isolated.vhd]]
+update_compile_order -fileset sources_1
 
 set xu5_missing_mods {}
 foreach xu5_pair $xu5_module_files {

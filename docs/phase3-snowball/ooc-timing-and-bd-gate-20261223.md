@@ -1,0 +1,7 @@
+# SNBL OOC timing and isolated block-design gate
+
+Owner-supplied Vivado 2025.1 timing report, generated 2026-12-23 16:33:54.
+Synthesized design snbl_core from commit 57e7ddd0681888a0915bed44f4eb207d151fc37f.
+Clock 10 ns; WNS +6.768 ns; TNS 0; WHS +0.047 ns; THS 0; WPWS +4.458 ns; TPWS 0. No failing setup/hold endpoints (3906 checked each), no unconstrained internal endpoints, no combinational loops. Worst setup data delay 3.166 ns from FIFO BRAM to telemetry payload register; worst hold data delay 0.083 ns from decoder timestamp register to BRAM. OOC estimate only; 91 inputs and 110 outputs lack I/O delays, clock source location not set, no routed timing or CDC sign-off. No need for preemptive pipeline changes based on this report.
+
+Next gate: isolated BD module reference snbl_bd_isolated; connect router M_SNBL and telemetry S_SNBL_I, common reset, PL clock and timestamp. Wrapper ties PERMIT, QUIESCENT, CONFIG_TRUST and all pad inputs low; pad outputs disconnected. This is deliberately read-only transport bring-up (DISARM is harmless); ARM and configuration commands are rejected. No physical port, XDC activation, bitstream, programming or firmware change. The isolated build will optimize out inactive receive datapath if synthesized, and must not be used to estimate full physical SNBL resource fit. Existing AH13 acknowledgement and HPU patch checks retained. BD validation pending local execution. Phase 2 release branch untouched.
