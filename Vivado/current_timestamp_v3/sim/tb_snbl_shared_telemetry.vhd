@@ -71,11 +71,13 @@ begin
             wait for 1 ns; h_valid<='0';
         end procedure;
         procedure expect_frame(constant frame : std_logic_vector) is
+            -- Normalize unconstrained actuals, including ascending hex literals.
+            constant normalized : std_logic_vector(frame'length-1 downto 0) := frame;
             variable b : std_logic_vector(7 downto 0);
             variable last : std_logic;
         begin
             for i in 0 to frame'length/8-1 loop
-                b:=frame(frame'left-i*8 downto frame'left-i*8-7);
+                b:=normalized(normalized'left-i*8 downto normalized'left-i*8-7);
                 if i=frame'length/8-1 then last:='1';else last:='0';end if;
                 out_r<='0';
                 if out_v/='1' then wait until out_v='1';end if;
