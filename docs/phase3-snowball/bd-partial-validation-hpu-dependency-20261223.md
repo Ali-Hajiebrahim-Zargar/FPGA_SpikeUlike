@@ -1,0 +1,7 @@
+# Isolated BD partial validation and HPU dependency correction
+
+Owner log dated 2026-12-23, tested FPGA commit 02a123eaf32fd7a42cab2401574af22ce0f6addd. Tcl argument count 2; 10 module references resolved; isolated SNBL connections and BD marker passed. However Vivado BD 5-235 reported missing HPU GlobalTime_i, EventTime_o, EventValid_o, followed by BD 41-759 critical warning for undriven HPU event timestamp and validity inputs, tied to zero. BD 41-597 reported nets hpu_event_time and hpu_event_valid without sources. Therefore whole-system BD acceptance is BLOCKED despite original script pass marker. No hardware build authorized.
+
+Cause: preparation used the Phase 1 reset-only HPU patch. The existing patches/hpu_phase2_timestamp.patch includes both the RX reset default and the full 64-bit timestamp path and packaged ports. Do not layer it onto the Phase 1 patched worktree. New preparation script creates a separate detached worktree at the established HPU base, checks and applies the complete existing patch, checks reverse applicability and required metadata. No changes to the patch or existing HPU worktrees. Local preparation not yet executed.
+
+The BD now rejects missing HPU ports before connecting timestamp nets. Final gate checks both HPU and SNBL timestamp connectivity, requires exact console markers, and rejects critical warnings. Subsequent BD rerun must use the fully patched HPU tree. Physical SNBL I/O remains disabled. No new bitstream or programming.

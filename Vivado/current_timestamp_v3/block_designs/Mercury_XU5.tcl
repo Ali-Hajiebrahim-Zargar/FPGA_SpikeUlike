@@ -1026,6 +1026,12 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   [get_bd_pins ddr4/c0_ddr4_aresetn]
   connect_bd_net -net ddr4_sys_rst_peripheral_reset  [get_bd_pins ddr4_sys_rst/peripheral_reset] \
   [get_bd_pins ddr4/sys_rst]
+  # Fail closed: Phase 2 HPU timestamp ports are required, not optional.
+  foreach pin {GlobalTime_i EventTime_o EventValid_o} {
+    if {[llength [get_bd_pins -quiet hpu_core_0/$pin]] != 1} {
+      error "Missing HPU timestamp port $pin; prepare HPU with full Phase 2 timestamp patch"
+    }
+  }
   connect_bd_net -net global_timestamp_64_0_TIME_O \
     [get_bd_pins global_timestamp_64_0/TIME_O] \
     [get_bd_pins axis_telemetry_data_manager_0/TIME_I] \

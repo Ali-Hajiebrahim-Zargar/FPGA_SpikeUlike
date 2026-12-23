@@ -20,6 +20,11 @@ foreach {a b} {
     global_timestamp_64_0/TIME_O snbl_core_0/TIME_I
     snbl_core_0/M_TIME_O axis_telemetry_data_manager_0/S_SNBL_TIME_I
     snbl_core_0/M_TIME_VALID_O axis_telemetry_data_manager_0/S_SNBL_TIME_VALID_I
+    global_timestamp_64_0/TIME_O hpu_core_0/GlobalTime_i
+    hpu_core_0/EventTime_o hpu_telemetry_adapter_0/S_HPU_EVENT_TIME
+    hpu_core_0/EventValid_o hpu_telemetry_adapter_0/S_HPU_EVENT_VALID
+    hpu_telemetry_adapter_0/M_EVENT_TIME axis_telemetry_data_manager_0/S_HPU_TIME_I
+    hpu_telemetry_adapter_0/M_EVENT_TIME_VALID axis_telemetry_data_manager_0/S_HPU_TIME_VALID_I
 } {
     set an [get_bd_nets -quiet -of_objects [get_bd_pins $a]]
     set bn [get_bd_nets -quiet -of_objects [get_bd_pins $b]]
@@ -30,5 +35,6 @@ if {[llength [get_bd_ports -quiet *SNBL*]] != 0 || [llength [get_bd_ports -quiet
 }
 validate_bd_design
 save_bd_design
+puts "PHASE3_HPU_TIMESTAMP_CONNECTIVITY_PASS"
 puts "PHASE3_SNBL_ISOLATED_BD_VALIDATION_PASS"
 close_project
