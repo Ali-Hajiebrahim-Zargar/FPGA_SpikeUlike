@@ -15,13 +15,10 @@ try {
     $vivadoArgs=@('-mode','batch','-log','snbl_bd.log','-journal','snbl_bd.jou','-source',(Join-Path $PSScriptRoot 'validate_snbl_isolated_bd.tcl'),'-tclargs',(Join-Path $Output 'project'),$HpuRepo)
     & $vivado @vivadoArgs
     if ($LASTEXITCODE -ne 0) { throw "Vivado BD validation failed: $LASTEXITCODE" }
+    # Match actual console lines, not Tcl commands echoed in the log.
+    $lines=Get-Content -Path 'snbl_bd.log'
     foreach ($marker in @('PHASE3_HPU_TIMESTAMP_CONNECTIVITY_PASS','PHASE3_SNBL_ISOLATED_BD_VALIDATION_PASS')) {
-        if (!(Select-String -Path 'snbl_bd.log' -Pattern ('^'+[regex]::Escape($marker)+'\s*
-    if (Select-String -Path 'snbl_bd.log' -Pattern '^\s*ERROR:' -Quiet) { throw 'Vivado reported errors' }
-    Write-Host "REPORT_DIRECTORY=$Output"
-    Write-Host 'PHASE3_SNBL_BD_GATE_PASS'
-} finally { Pop-Location }
-) -Quiet)) { throw "Missing $marker" }
+        if ($lines -cnotcontains $marker) { throw "Missing $marker" }
     }
     if (Select-String -Path 'snbl_bd.log' -Pattern '^\s*CRITICAL WARNING:' -Quiet) { throw 'Vivado reported critical warnings; review before proceeding' }
     if (Select-String -Path 'snbl_bd.log' -Pattern '^\s*ERROR:' -Quiet) { throw 'Vivado reported errors' }
