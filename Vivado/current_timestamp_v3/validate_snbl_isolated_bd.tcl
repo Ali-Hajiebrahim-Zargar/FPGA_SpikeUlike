@@ -1,4 +1,8 @@
 # Validate isolated SNBL integration using existing fresh BD rebuild.
+puts "PHASE3_BD_ARGC=$argc"
+if {$argc != 2} {
+    error "Expected exactly two Tcl arguments (fresh project directory and HPU repository); received $argc. Keep -tclargs last in Vivado invocation."
+}
 set phase3_root [file dirname [file normalize [info script]]]
 source [file join $phase3_root rebuild_bd_from_repo.tcl]
 if {[llength [get_bd_cells -quiet snbl_core_0]] != 1} {error "Missing isolated SNBL module"}

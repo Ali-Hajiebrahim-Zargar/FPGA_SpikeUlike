@@ -11,7 +11,9 @@ if ($env:XU5_AH13_DEBUG_CONFIRMED -ne '1') { throw 'Existing AH13 verification a
 New-Item -ItemType Directory -Path $Output | Out-Null
 Push-Location $Output
 try {
-    & $vivado -mode batch -source (Join-Path $PSScriptRoot 'validate_snbl_isolated_bd.tcl') -tclargs (Join-Path $Output 'project') $HpuRepo -log snbl_bd.log -journal snbl_bd.jou
+    # -tclargs consumes the remaining arguments; keep all Vivado options first.
+    $vivadoArgs=@('-mode','batch','-log','snbl_bd.log','-journal','snbl_bd.jou','-source',(Join-Path $PSScriptRoot 'validate_snbl_isolated_bd.tcl'),'-tclargs',(Join-Path $Output 'project'),$HpuRepo)
+    & $vivado @vivadoArgs
     if ($LASTEXITCODE -ne 0) { throw "Vivado BD validation failed: $LASTEXITCODE" }
     if (!(Select-String -Path 'snbl_bd.log' -SimpleMatch 'PHASE3_SNBL_ISOLATED_BD_VALIDATION_PASS' -Quiet)) { throw 'Missing BD pass marker' }
     if (Select-String -Path 'snbl_bd.log' -Pattern '^\s*ERROR:' -Quiet) { throw 'Vivado reported errors' }
