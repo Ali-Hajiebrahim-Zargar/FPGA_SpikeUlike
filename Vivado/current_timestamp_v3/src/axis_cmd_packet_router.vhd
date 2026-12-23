@@ -2,7 +2,7 @@
 -- Packet format, byte based, one packet per AXI4-Stream frame:
 --   BYTE 0 : VERSION      expected 0x01 by default
 --   BYTE 1 : PACKET_SEQ   ignored by this block, forwarded to no target
---   BYTE 2 : SOURCE_ID    0x00 Spikeulike, 0x01..0x04 DAC1..DAC4, 0x05..0x08 ADC1..ADC4, 0x09 HPU
+--   BYTE 2 : SOURCE_ID    0x00 Spikeulike, 0x01..0x04 DAC1..DAC4, 0x05..0x08 ADC1..ADC4, 0x09 HPU, 0x0A SNBL
 --   BYTE 3 : DATA_LENGTH  encoded as payload_length_minus_1, so 0x00 means 1 byte, 0xFF means 256 bytes
 --   BYTE 4.. : DATA       only this DATA part is routed to the selected output
 --
@@ -107,7 +107,14 @@ ENTITY AXIS_CMD_PACKET_ROUTER IS
         INVALID_ID          : OUT STD_LOGIC;
         BAD_VERSION         : OUT STD_LOGIC;
         SHORT_PACKET        : OUT STD_LOGIC;
-        LENGTH_MISMATCH     : OUT STD_LOGIC
+        LENGTH_MISMATCH     : OUT STD_LOGIC;
+
+        -- Optional SNBL destination. Unconnected legacy instances drain it.
+        M_SNBL_TDATA        : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) := (OTHERS => '0');
+        M_SNBL_TKEEP        : OUT STD_LOGIC_VECTOR(0 DOWNTO 0) := "0";
+        M_SNBL_TVALID       : OUT STD_LOGIC := '0';
+        M_SNBL_TREADY       : IN  STD_LOGIC := '1';
+        M_SNBL_TLAST        : OUT STD_LOGIC := '0'
     );
 END ENTITY AXIS_CMD_PACKET_ROUTER;
 
@@ -117,7 +124,7 @@ ARCHITECTURE RTL OF AXIS_CMD_PACKET_ROUTER IS
     ATTRIBUTE X_INTERFACE_PARAMETER : STRING;
 
     ATTRIBUTE X_INTERFACE_INFO OF ACLK    : SIGNAL IS "xilinx.com:signal:clock:1.0 ACLK CLK";
-    ATTRIBUTE X_INTERFACE_PARAMETER OF ACLK : SIGNAL IS "ASSOCIATED_BUSIF S_AXIS:M_SPIKE:M_DAC1:M_DAC2:M_DAC3:M_DAC4:M_ADC1:M_ADC2:M_ADC3:M_ADC4:M_HPU, ASSOCIATED_RESET ARESETN";
+    ATTRIBUTE X_INTERFACE_PARAMETER OF ACLK : SIGNAL IS "ASSOCIATED_BUSIF S_AXIS:M_SPIKE:M_DAC1:M_DAC2:M_DAC3:M_DAC4:M_ADC1:M_ADC2:M_ADC3:M_ADC4:M_HPU:M_SNBL, ASSOCIATED_RESET ARESETN";
     ATTRIBUTE X_INTERFACE_INFO OF ARESETN : SIGNAL IS "xilinx.com:signal:reset:1.0 ARESETN RST";
     ATTRIBUTE X_INTERFACE_PARAMETER OF ARESETN : SIGNAL IS "POLARITY ACTIVE_LOW";
 
@@ -187,8 +194,14 @@ ARCHITECTURE RTL OF AXIS_CMD_PACKET_ROUTER IS
     ATTRIBUTE X_INTERFACE_INFO OF M_HPU_TREADY  : SIGNAL IS "xilinx.com:interface:axis:1.0 M_HPU TREADY";
     ATTRIBUTE X_INTERFACE_INFO OF M_HPU_TLAST   : SIGNAL IS "xilinx.com:interface:axis:1.0 M_HPU TLAST";
 
+    ATTRIBUTE X_INTERFACE_INFO OF M_SNBL_TDATA : SIGNAL IS "xilinx.com:interface:axis:1.0 M_SNBL TDATA";
+    ATTRIBUTE X_INTERFACE_INFO OF M_SNBL_TKEEP : SIGNAL IS "xilinx.com:interface:axis:1.0 M_SNBL TKEEP";
+    ATTRIBUTE X_INTERFACE_INFO OF M_SNBL_TVALID : SIGNAL IS "xilinx.com:interface:axis:1.0 M_SNBL TVALID";
+    ATTRIBUTE X_INTERFACE_INFO OF M_SNBL_TREADY : SIGNAL IS "xilinx.com:interface:axis:1.0 M_SNBL TREADY";
+    ATTRIBUTE X_INTERFACE_INFO OF M_SNBL_TLAST : SIGNAL IS "xilinx.com:interface:axis:1.0 M_SNBL TLAST";
+
     TYPE STATE_T IS (ST_VERSION, ST_SEQ, ST_SOURCE, ST_LENGTH, ST_LENGTH_HI, ST_LENGTH_LO, ST_PAYLOAD, ST_DROP);
-    TYPE ROUTE_T IS (RT_NONE, RT_SPIKE, RT_DAC1, RT_DAC2, RT_DAC3, RT_DAC4, RT_ADC1, RT_ADC2, RT_ADC3, RT_ADC4, RT_HPU);
+    TYPE ROUTE_T IS (RT_NONE, RT_SPIKE, RT_DAC1, RT_DAC2, RT_DAC3, RT_DAC4, RT_ADC1, RT_ADC2, RT_ADC3, RT_ADC4, RT_HPU, RT_SNBL);
 
     SIGNAL STATE_R              : STATE_T := ST_VERSION;
     SIGNAL STATE_N              : STATE_T := ST_VERSION;
@@ -197,6 +210,7 @@ ARCHITECTURE RTL OF AXIS_CMD_PACKET_ROUTER IS
     SIGNAL ROUTE_N              : ROUTE_T := RT_NONE;
     SIGNAL EXTENDED_R           : STD_LOGIC := '0';
     SIGNAL EXTENDED_N           : STD_LOGIC := '0';
+    SIGNAL HEADER_BAD_R, HEADER_BAD_N : STD_LOGIC := '0';
 
     SIGNAL PAYLOAD_LAST_INDEX_R : UNSIGNED(15 DOWNTO 0) := (OTHERS => '0');
     SIGNAL PAYLOAD_LAST_INDEX_N : UNSIGNED(15 DOWNTO 0) := (OTHERS => '0');
@@ -237,6 +251,8 @@ ARCHITECTURE RTL OF AXIS_CMD_PACKET_ROUTER IS
             RETURN RT_ADC4;
         ELSIF ID_VALUE = G_ID_HPU THEN
             RETURN RT_HPU;
+        ELSIF ID_VALUE = X"0A" THEN
+            RETURN RT_SNBL;
         ELSE
             RETURN RT_NONE;
         END IF;
@@ -255,13 +271,20 @@ ARCHITECTURE RTL OF AXIS_CMD_PACKET_ROUTER IS
             WHEN RT_ADC3  => RETURN X"7";
             WHEN RT_ADC4  => RETURN X"8";
             WHEN RT_HPU   => RETURN X"9";
+            WHEN RT_SNBL  => RETURN X"A";
             WHEN OTHERS   => RETURN X"F";
         END CASE;
     END FUNCTION;
 
 BEGIN
 
-    PROCESS (STATE_R, ROUTE_R, EXTENDED_R, PAYLOAD_LAST_INDEX_R, PAYLOAD_COUNT_R, S_AXIS_TDATA, S_AXIS_TKEEP, S_AXIS_TVALID, S_AXIS_TLAST, M_SPIKE_TREADY, M_DAC1_TREADY, M_DAC2_TREADY, M_DAC3_TREADY, M_DAC4_TREADY, M_ADC1_TREADY, M_ADC2_TREADY, M_ADC3_TREADY, M_ADC4_TREADY, M_HPU_TREADY)
+    ASSERT G_ID_SPIKEULIKE /= X"0A" AND G_ID_DAC1 /= X"0A" AND
+           G_ID_DAC2 /= X"0A" AND G_ID_DAC3 /= X"0A" AND G_ID_DAC4 /= X"0A" AND
+           G_ID_ADC1 /= X"0A" AND G_ID_ADC2 /= X"0A" AND G_ID_ADC3 /= X"0A" AND
+           G_ID_ADC4 /= X"0A" AND G_ID_HPU /= X"0A"
+        REPORT "SNBL source ID collision" SEVERITY FAILURE;
+
+    PROCESS (STATE_R, ROUTE_R, EXTENDED_R, PAYLOAD_LAST_INDEX_R, PAYLOAD_COUNT_R, S_AXIS_TDATA, S_AXIS_TKEEP, S_AXIS_TVALID, S_AXIS_TLAST, M_SPIKE_TREADY, M_DAC1_TREADY, M_DAC2_TREADY, M_DAC3_TREADY, M_DAC4_TREADY, M_ADC1_TREADY, M_ADC2_TREADY, M_ADC3_TREADY, M_ADC4_TREADY, M_HPU_TREADY, M_SNBL_TREADY, HEADER_BAD_R)
         VARIABLE SELECTED_READY_V : STD_LOGIC;
         VARIABLE ACCEPT_V         : STD_LOGIC;
         VARIABLE ROUTE_TEMP_V     : ROUTE_T;
@@ -272,6 +295,7 @@ BEGIN
         STATE_N              <= STATE_R;
         ROUTE_N              <= ROUTE_R;
         EXTENDED_N           <= EXTENDED_R;
+        HEADER_BAD_N         <= HEADER_BAD_R;
         PAYLOAD_LAST_INDEX_N <= PAYLOAD_LAST_INDEX_R;
         PAYLOAD_COUNT_N      <= PAYLOAD_COUNT_R;
 
@@ -293,6 +317,7 @@ BEGIN
         M_ADC3_TDATA         <= S_AXIS_TDATA;
         M_ADC4_TDATA         <= S_AXIS_TDATA;
         M_HPU_TDATA          <= S_AXIS_TDATA;
+        M_SNBL_TDATA <= S_AXIS_TDATA;
 
         M_SPIKE_TKEEP        <= "1";
         M_DAC1_TKEEP         <= "1";
@@ -304,6 +329,7 @@ BEGIN
         M_ADC3_TKEEP         <= "1";
         M_ADC4_TKEEP         <= "1";
         M_HPU_TKEEP          <= "1";
+        M_SNBL_TKEEP <= "1";
 
         M_SPIKE_TVALID       <= '0';
         M_DAC1_TVALID        <= '0';
@@ -315,6 +341,7 @@ BEGIN
         M_ADC3_TVALID        <= '0';
         M_ADC4_TVALID        <= '0';
         M_HPU_TVALID         <= '0';
+        M_SNBL_TVALID <= '0';
 
         M_SPIKE_TLAST        <= '0';
         M_DAC1_TLAST         <= '0';
@@ -326,6 +353,7 @@ BEGIN
         M_ADC3_TLAST         <= '0';
         M_ADC4_TLAST         <= '0';
         M_HPU_TLAST          <= '0';
+        M_SNBL_TLAST <= '0';
 
         SELECTED_READY_V     := '1';
         ACCEPT_V             := '0';
@@ -345,6 +373,7 @@ BEGIN
             WHEN RT_ADC3  => SELECTED_READY_V := M_ADC3_TREADY;
             WHEN RT_ADC4  => SELECTED_READY_V := M_ADC4_TREADY;
             WHEN RT_HPU   => SELECTED_READY_V := M_HPU_TREADY;
+            WHEN RT_SNBL  => SELECTED_READY_V := M_SNBL_TREADY;
             WHEN OTHERS   => SELECTED_READY_V := '1';
         END CASE;
 
@@ -359,6 +388,7 @@ BEGIN
                 ACCEPT_V      := S_AXIS_TVALID;
 
                 IF ACCEPT_V = '1' THEN
+                    HEADER_BAD_N <= NOT S_AXIS_TKEEP(0);
                     ROUTE_N              <= RT_NONE;
                     PAYLOAD_COUNT_N      <= (OTHERS => '0');
                     PAYLOAD_LAST_INDEX_N <= (OTHERS => '0');
@@ -388,6 +418,7 @@ BEGIN
                 ACCEPT_V      := S_AXIS_TVALID;
 
                 IF ACCEPT_V = '1' THEN
+                    HEADER_BAD_N <= HEADER_BAD_R OR NOT S_AXIS_TKEEP(0);
                     IF S_AXIS_TLAST = '1' THEN
                         SHORT_PACKET_N <= '1';
                         STATE_N        <= ST_VERSION;
@@ -401,6 +432,7 @@ BEGIN
                 ACCEPT_V      := S_AXIS_TVALID;
 
                 IF ACCEPT_V = '1' THEN
+                    HEADER_BAD_N <= HEADER_BAD_R OR NOT S_AXIS_TKEEP(0);
                     ROUTE_TEMP_V := DECODE_ID(S_AXIS_TDATA);
                     ROUTE_N      <= ROUTE_TEMP_V;
 
@@ -431,7 +463,12 @@ BEGIN
                     PAYLOAD_LAST_INDEX_N <= RESIZE(UNSIGNED(S_AXIS_TDATA), 16);
                     PAYLOAD_COUNT_N      <= (OTHERS => '0');
 
-                    IF S_AXIS_TLAST = '1' THEN
+                    IF ROUTE_R = RT_SNBL AND (HEADER_BAD_R /= '0' OR S_AXIS_TKEEP(0) /= '1') THEN
+                        LENGTH_MISMATCH_N <= '1';
+                        ROUTE_N <= RT_NONE;
+                        IF S_AXIS_TLAST = '1' THEN STATE_N <= ST_VERSION;
+                        ELSE STATE_N <= ST_DROP; END IF;
+                    ELSIF S_AXIS_TLAST = '1' THEN
                         SHORT_PACKET_N <= '1';
                         STATE_N        <= ST_VERSION;
                     ELSE
@@ -529,6 +566,14 @@ BEGIN
                     WHEN RT_HPU =>
                         M_HPU_TVALID   <= FORWARD_VALID_V;
                         M_HPU_TLAST    <= FORWARD_LAST_V;
+                    WHEN RT_SNBL =>
+                        -- Forward invalid terminal beats with TKEEP=0 so a
+                        -- full-frame consumer can reject without side effects.
+                        M_SNBL_TVALID <= S_AXIS_TVALID;
+                        M_SNBL_TLAST <= FORWARD_LAST_V;
+                        IF S_AXIS_TKEEP(0) /= '1' OR LAST_PAYLOAD_V /= S_AXIS_TLAST THEN
+                            M_SNBL_TKEEP <= "0";
+                        END IF;
                     WHEN OTHERS =>
                         NULL;
                 END CASE;
@@ -579,6 +624,7 @@ BEGIN
                 STATE_R              <= ST_VERSION;
                 ROUTE_R              <= RT_NONE;
                 EXTENDED_R           <= '0';
+                HEADER_BAD_R         <= '0';
                 PAYLOAD_LAST_INDEX_R <= (OTHERS => '0');
                 PAYLOAD_COUNT_R      <= (OTHERS => '0');
                 PACKET_DONE_R        <= '0';
@@ -590,6 +636,7 @@ BEGIN
                 STATE_R              <= STATE_N;
                 ROUTE_R              <= ROUTE_N;
                 EXTENDED_R           <= EXTENDED_N;
+                HEADER_BAD_R         <= HEADER_BAD_N;
                 PAYLOAD_LAST_INDEX_R <= PAYLOAD_LAST_INDEX_N;
                 PAYLOAD_COUNT_R      <= PAYLOAD_COUNT_N;
                 PACKET_DONE_R        <= PACKET_DONE_N;
