@@ -99,6 +99,14 @@ xu5_add_constraint [file join $full_constr bank66_lvcmos18_override.xdc] XDC LAT
 xu5_add_constraint [file join $full_constr hpu_aux_paer.xdc] XDC LATE {synthesis implementation}
 xu5_add_constraint [file join $full_derived ad7266_adc_pins.xdc] XDC NORMAL {synthesis implementation}
 
+if {[info exists ::env(XU5_SNBL_PHYSICAL_BUILD)] && $::env(XU5_SNBL_PHYSICAL_BUILD) eq "1"} {
+    xu5_add_constraint [file join $full_constr snbl_pins.xdc] XDC NORMAL {synthesis implementation}
+    foreach name {SNBL_LAST SNBL_FIRST_EN SNBL_OBS SNBL_OBS_EN SNBL_TE SNBL_FIRST SNBL_T0 SNBL_T1 SNBL_EXTRA_EN SNBL_LAST_EN} {
+        if {[llength [get_bd_ports -quiet $name]] != 1} {error "Missing physical SNBL port $name"}
+    }
+    puts "PHASE3_SNBL_CONSTRAINTS_REGISTERED"
+}
+
 # Explicit safety settings from the pinned Enclustra PE1 board Tcl, without
 # applying its incompatible legacy top-level pin names or swallowing errors.
 # This is a deliberate safety addition, not proof of bitstream equivalence.

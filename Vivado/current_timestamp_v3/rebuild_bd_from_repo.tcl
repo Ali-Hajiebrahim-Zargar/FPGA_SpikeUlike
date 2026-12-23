@@ -62,6 +62,7 @@ set xu5_module_files {
     {AXIS_HPU_TELEMETRY_ADAPTER axis_hpu_telemetry_adapter.vhd}
     {AD7266_SPI_SINE_MODEL ad7266_spi_sine_model.vhd}
     {snbl_bd_isolated snbl_bd_isolated.vhd}
+    {snbl_bd_physical snbl_bd_physical.vhd}
 }
 
 foreach xu5_pair $xu5_module_files {
@@ -227,6 +228,7 @@ foreach name {
     set_property FILE_TYPE {VHDL 2008} $snbl_f
 }
 set_property FILE_TYPE VHDL [get_files -quiet [file join $xu5_rtl_dir snbl_bd_isolated.vhd]]
+set_property FILE_TYPE VHDL [get_files -quiet [file join $xu5_rtl_dir snbl_bd_physical.vhd]]
 update_compile_order -fileset sources_1
 
 set xu5_missing_mods {}

@@ -123,7 +123,7 @@ void print_app_header(void)
     PHASE2_NO_LOG("Telemetry frame formats:\r\n");
     PHASE2_NO_LOG("  V1: VERSION | TEL_SEQ | TIME16_BE | SOURCE | DATA_LENGTH | DATA...\r\n");
     PHASE2_NO_LOG("  V3: VERSION | TEL_SEQ | TIME32_BE | SOURCE | DATA_LENGTH | DATA...\r\n");
-    PHASE2_NO_LOG("Supported command SOURCE_ID range: 0x00..0x09\r\n");
+    PHASE2_NO_LOG("Supported command SOURCE_ID range: 0x00..0x0A\r\n");
     PHASE2_NO_LOG("Variable telemetry receive buffer: %u bytes maximum\r\n",
                (unsigned int)TM_DMA_BUF_SIZE);
     PHASE2_NO_LOG("-----------------------------------------------------\r\n");
@@ -163,7 +163,7 @@ static int ValidateAndPrintCmdHeader(const u8 *DataPtr, u32 Length)
         HeaderLength = 4U;
         PayloadLength = (u32)DataPtr[3] + 1U;
 
-        if (SourceId > 0x09U) {
+        if (SourceId > 0x0AU) {
             PHASE2_NO_LOG("ERROR: Invalid v1 SOURCE_ID=0x%02X\r\n",
                        SourceId);
             return 0;

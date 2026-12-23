@@ -1265,8 +1265,23 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
     connect_bd_net [get_bd_pins phase2_dac_board_0/DAC${b}_ACTIVE_O] [get_bd_pins hpu_control_bridge_0/DAC${b}_ACTIVE_I]
   }
 
-  # Phase 3 isolated SNBL transport integration. No physical pads exported.
-  set snbl_core_0 [create_bd_cell -type module -reference snbl_bd_isolated snbl_core_0]
+  # Default remains isolated for reproducible simulation/BD validation.
+  set snbl_physical 0
+  if {[info exists ::env(XU5_SNBL_PHYSICAL_BUILD)] && $::env(XU5_SNBL_PHYSICAL_BUILD) eq "1"} {
+    set snbl_physical 1
+  }
+  if {$snbl_physical} {
+    set snbl_core_0 [create_bd_cell -type module -reference snbl_bd_physical snbl_core_0]
+    connect_bd_net [get_bd_pins axis_spike_programmer_0/PROGRAM_STATUS_O] [get_bd_pins snbl_core_0/PROGRAM_STATUS_I]
+    foreach {name dir width} {SNBL_LAST I 4 SNBL_FIRST_EN I 1 SNBL_OBS I 4 SNBL_OBS_EN I 1 SNBL_TE I 1 SNBL_FIRST O 4 SNBL_T0 O 1 SNBL_T1 O 1 SNBL_EXTRA_EN O 1 SNBL_LAST_EN O 1} {
+      if {$width == 1} {create_bd_port -dir $dir $name} else {create_bd_port -dir $dir -from [expr {$width-1}] -to 0 $name}
+      connect_bd_net [get_bd_ports $name] [get_bd_pins snbl_core_0/$name]
+    }
+    puts "PHASE3_SNBL_PHYSICAL_BD_CONNECTED"
+  } else {
+    set snbl_core_0 [create_bd_cell -type module -reference snbl_bd_isolated snbl_core_0]
+    puts "PHASE3_SNBL_ISOLATED_BD_CONNECTED"
+  }
   connect_bd_intf_net [get_bd_intf_pins axis_cmd_packet_router_0/M_SNBL] [get_bd_intf_pins snbl_core_0/S_AXIS]
   connect_bd_intf_net [get_bd_intf_pins snbl_core_0/M_AXIS] [get_bd_intf_pins axis_telemetry_data_manager_0/S_SNBL_I]
   connect_bd_net [get_bd_pins zynq_ultra_ps_e/pl_clk0] [get_bd_pins snbl_core_0/CLK_I]
@@ -1274,8 +1289,6 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   connect_bd_net [get_bd_pins global_timestamp_64_0/TIME_O] [get_bd_pins snbl_core_0/TIME_I]
   connect_bd_net [get_bd_pins snbl_core_0/M_TIME_O] [get_bd_pins axis_telemetry_data_manager_0/S_SNBL_TIME_I]
   connect_bd_net [get_bd_pins snbl_core_0/M_TIME_VALID_O] [get_bd_pins axis_telemetry_data_manager_0/S_SNBL_TIME_VALID_I]
-  puts "PHASE3_SNBL_ISOLATED_BD_CONNECTED"
-
   # Create address segments
   assign_bd_address -offset 0x80020000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e/Data] [get_bd_addr_segs axi_dma_cmd/S_AXI_LITE/Reg] -force
   assign_bd_address -offset 0x80040000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e/Data] [get_bd_addr_segs axi_dma_tm/S_AXI_LITE/Reg] -force
