@@ -1,4 +1,5 @@
 #include "main_window.hpp"
+#include "snowball_page.hpp"
 #include "adc_page.hpp"
 #include "trace_widget.hpp"
 #include "recording_monitor.hpp"
@@ -8,7 +9,7 @@
 namespace xu5gui {
 MercuryGui::MercuryGui(ApplicationSession& session)
     :session_(session),system_(session.system()),acquisition_(session.acquisition()),dacControl_(session.dac()){
-    setWindowTitle("SPIKEULIKE CHARACTERIZATION | PHASE 2 | IIT EDPR");
+    setWindowTitle("SPIKEULIKE CHARACTERIZATION | PHASE 3 | IIT EDPR");
     resize(1450,930);
     clock_.start();
     buildInterface();
@@ -72,6 +73,7 @@ void MercuryGui::buildInterface(){
     addPage(buildSpike(),"Spikeulike");dacTab_=tabs_->count();addPage(buildDac(),"DAC");
     addPage(new WaveformDesigner([this](auto data){useDesignedWaveform(std::move(data));}),"Waveform Designer");
     addPage(buildAdc(),"Signal Monitor");addPage(buildHpu(),"HPU Core");
+    snowballPage_=new SnowballPage(system_);addPage(snowballPage_,"Snowball AER");
     experimentTab_=tabs_->count();addPage(buildExperiment(),"Experiment");
     recordingTab_=tabs_->count();addPage(buildRecording(),"Recording");
     replayTab_=tabs_->count();replayPage_=new SignalReplayPage(fullScale());addPage(replayPage_,"Signal Replay");
@@ -190,7 +192,7 @@ QWidget* MercuryGui::buildConnection(){
     logSource_->addItem("SpikeUlike",0);
     for(int i=1;i<=4;++i)logSource_->addItem(QString("DAC%1").arg(i),i);
     for(int i=1;i<=4;++i)logSource_->addItem(QString("ADC%1").arg(i),i+4);
-    logSource_->addItem("HPU",9);
+    logSource_->addItem("HPU",9);logSource_->addItem("Snowball",10);
     logDirection_=new QComboBox;logDirection_->addItems({"TX + RX + general","TX","RX","General"});
     logKind_=new QComboBox;logKind_->addItems({"All packet types","Command echoes","Telemetry"});
     filters->addWidget(logSource_);filters->addWidget(logDirection_);filters->addWidget(logKind_);filters->addStretch();

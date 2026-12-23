@@ -58,6 +58,7 @@ void SpikeUlike::ingest(const Frame& frame){
         latestSharedTimestamp_=RecordingTimePoint{frame.version,ps,frame.timestamp,received};
     }
     telemetrySequence_.observe(frame); // before routing to ADC/HPU captures
+    if(frame.source==SNBL){snbl_.ingest(frame);return;}
     recordings_.ingest(frame,tick,received);
     if(frame.source>=5&&frame.source<=8){
         adc_[std::size_t(frame.source-5)].ingest(frame,tick,time);
@@ -529,7 +530,7 @@ void SpikeUlike::connect(const ConnectionSettings& config){
     requestStopUnifiedRecording("Connection replaced during recording");
     stopIndependentRecordings("Connection replaced during recording");
     paerTimer_.stop();resetPaerSession();
-    fpga_.disconnect();resetMonitorSession();recordings_.clearHardwareMetadata();
+    fpga_.disconnect();snbl_.clear();resetMonitorSession();recordings_.clearHardwareMetadata();
     {std::lock_guard<std::mutex> guard(timestampMutex_);resetTimestampCapture();telemetrySequence_.resetBaseline();}
     timestampLossBaseline_=0;
     fpga_.connect(config);
@@ -540,7 +541,7 @@ void SpikeUlike::connect(const ConnectionSettings& config){
 void SpikeUlike::disconnect(){
     requestStopUnifiedRecording("Disconnected during recording");
     stopIndependentRecordings("Disconnected during recording");
-    paerTimer_.stop();fpga_.disconnect();resetMonitorSession();resetPaerSession();recordings_.clearHardwareMetadata();
+    paerTimer_.stop();fpga_.disconnect();snbl_.clear();resetMonitorSession();resetPaerSession();recordings_.clearHardwareMetadata();
 }
 void SpikeUlike::paerFailed(std::string detail){
     paerStatus_.phase=PaerPhase::Failed;paerStatus_.detail=std::move(detail);
@@ -582,7 +583,7 @@ void SpikeUlike::tickPaer(){
         timestampLossBaseline_=connection.health.lossEvents;
         std::lock_guard<std::mutex> guard(timestampMutex_);
         ++timestampDiagnostics_.heartbeatResets;timestampDiagnostics_.lastReason="Heartbeat loss (capture reset)";
-        ++timestampDiscontinuities_;resetTimestampCapture();telemetrySequence_.resetBaseline();recordings_.clearHardwareMetadata();
+        ++timestampDiscontinuities_;resetTimestampCapture();snbl_.clear();telemetrySequence_.resetBaseline();recordings_.clearHardwareMetadata();
     }
     // Never queue an automatic write on an unverified socket or TCP.
     const bool ready=connection.udp&&connection.phase==ConnectionPhase::Connected;

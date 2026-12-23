@@ -297,7 +297,7 @@ int main(){
     assert(f.version==V4&&f.kind==Kind::Telemetry&&f.timestamp==t64&&f.source==5);
     assert(rebuildRaw(f)==tm4);
     for(std::size_t n=0;n<tm4.size();++n)assert(!parseDatagram(tm4.data(),n,f));
-    auto bad4=tm4;bad4[10]=10;assert(!parseDatagram(bad4.data(),bad4.size(),f));
+    auto bad4=tm4;bad4[10]=11;assert(!parseDatagram(bad4.data(),bad4.size(),f));
     StreamParser v4stream;std::uint64_t v4errors=0;
     for(std::size_t i=0;i<tm4.size()-1;++i)assert(v4stream.feed(tm4.data()+i,1,v4errors).empty());
     Bytes rest{tm4.back()};rest.insert(rest.end(),tm3.begin(),tm3.end());rest.insert(rest.end(),adc.begin(),adc.end());

@@ -14,6 +14,7 @@ class DdrFilePreview;
 class RecordingMonitor;
 class SignalReplayPage;
 class AdcPage;
+class SnowballPage;
 class MercuryGui : public QMainWindow {
     friend class AdcPage;
     ApplicationSession& session_;
@@ -183,6 +184,7 @@ class MercuryGui : public QMainWindow {
     QCheckBox* autoPaer_{};
     QPushButton* paerReapply_{};
     HpuEventMonitor* hpuMonitor_{};
+    SnowballPage* snowballPage_{};
 
     std::uint64_t lastRx_=0;
     qint64 lastCounterMs_=0;

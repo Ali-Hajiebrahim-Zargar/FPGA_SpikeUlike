@@ -1,5 +1,6 @@
 #pragma once
 #include "protocol.hpp"
+#include "snbl_protocol.hpp"
 #include "ddr_waveform.hpp"
 #include "log_queue.hpp"
 #include "binary_recorder.hpp"
@@ -91,6 +92,7 @@ public:
     bool supportsAdcConfiguration()const;
     Bytes adcEnable(int adc,Byte pairMask,std::uint32_t period);
     Bytes adcReadStatus(int adc,AdcStatusField field);
+    Bytes snowball(SnblOp op,std::uint32_t txid,const Bytes& args={});
     Bytes hpuRead(Byte address);
     Bytes hpuWrite(Byte address,std::uint32_t value,Byte strobe=0x0f);
 private:

@@ -16,7 +16,7 @@
 namespace xu5 {
 using Byte = std::uint8_t;
 using Bytes = std::vector<Byte>;
-constexpr Byte V1=0x01, V2=0x02, V3=0x03, V4=0x04, SPIKE=0x00, HPU=0x09;
+constexpr Byte V1=0x01, V2=0x02, V3=0x03, V4=0x04, SPIKE=0x00, HPU=0x09, SNBL=0x0a;
 constexpr std::size_t MaxSpikeBytes=422;
 constexpr int Pairs=6, Channels=12, Sources=4;
 constexpr std::array<std::pair<int,int>,6> ChannelPairs{{{1,7},{2,8},{3,9},{4,10},{5,11},{6,12}}};
@@ -32,6 +32,8 @@ constexpr std::array<std::uint16_t,64> Adc3Lut{{
 }};
 
 inline bool sourceValid(Byte b) { return b<=HPU; }
+inline bool commandSourceValid(Byte b) { return b<=SNBL; }
+inline bool v4SourceValid(Byte b) { return b<=SNBL; }
 inline std::uint16_t be16(const Byte *p) {
     return (std::uint16_t(p[0])<<8)|std::uint16_t(p[1]);
 }
@@ -52,7 +54,7 @@ inline void put64(Bytes& v,std::uint64_t x){
     put32(v,std::uint32_t(x>>32));put32(v,std::uint32_t(x));
 }
 inline Bytes buildCommand(Byte source, Byte seq, const Bytes& payload) {
-    if (!sourceValid(source)) throw std::invalid_argument("Invalid source 0x00..0x09");
+    if (!commandSourceValid(source)) throw std::invalid_argument("Invalid source 0x00..0x0A");
     if (payload.empty()) throw std::invalid_argument("Payload must not be empty");
     Bytes out;
     if (payload.size() <= 256) {
@@ -147,7 +149,7 @@ inline bool firmwareWaveformReply(const Frame& f){
 // Hardware DAC status can carry a historical LDAC timestamp; it is not
 // evidence of the current FPGA counter, though it still consumes a PL sequence.
 inline bool sharedClockObservation(const Frame& f){
-    return f.kind==Kind::Telemetry&&sharedTimestampVersion(f.version)&&
+    return f.kind==Kind::Telemetry&&sharedTimestampVersion(f.version)&&f.source!=SNBL&&
         !(f.version==V4&&f.source>=1&&f.source<=4&&f.payload.size()==20&&
           ((f.payload[0]>=0xa0&&f.payload[0]<=0xb3)||(f.payload[0]>=0x80&&f.payload[0]<=0x87)));
 }
@@ -156,7 +158,7 @@ inline std::vector<Frame> frameCandidates(const Byte* bytes, std::size_t count) 
     if(!bytes || !count) return frames;
     const Byte v=bytes[0];
     if(v==V4) {
-        if(count>=12 && sourceValid(bytes[10])) {
+        if(count>=12 && v4SourceValid(bytes[10])) {
             const std::size_t sz=std::size_t(bytes[11])+1,total=12+sz;
             if(total<=count) frames.push_back({Kind::Telemetry,V4,bytes[1],bytes[10],bytes[11],be64(bytes+2),Bytes(bytes+12,bytes+total),total});
         }
@@ -172,7 +174,7 @@ inline std::vector<Frame> frameCandidates(const Byte* bytes, std::size_t count) 
                 frames.push_back({Kind::CommandEcho,V2,bytes[1],SPIKE,0,0,Bytes(bytes+5,bytes+total),total});
         }
     } else if(v==V1) {
-        if(count>=4 && sourceValid(bytes[2])) {
+        if(count>=4 && commandSourceValid(bytes[2])) {
             const std::size_t sz=std::size_t(bytes[3])+1,total=4+sz;
             if(total<=count) frames.push_back({Kind::CommandEcho,V1,bytes[1],bytes[2],bytes[3],0,Bytes(bytes+4,bytes+total),total});
         }
@@ -226,11 +228,11 @@ public:
                 buf_.erase(buf_.begin()); ++parseErrors;continue;
             }
             if((v==V3 && buf_.size()>=8 && !sourceValid(buf_[6]))||
-               (v==V4 && buf_.size()>=12 && !sourceValid(buf_[10]))) {buf_.erase(buf_.begin());++parseErrors;continue;}
+               (v==V4 && buf_.size()>=12 && !v4SourceValid(buf_[10]))) {buf_.erase(buf_.begin());++parseErrors;continue;}
             auto candidates=frameCandidates(buf_.data(),buf_.size());
             if(candidates.empty()) {
                 // V1: malformed source after minimum header is evidence to resync.
-                if(v==V1 && buf_.size()>=6 && !sourceValid(buf_[2]) && !sourceValid(buf_[4])){
+                if(v==V1 && buf_.size()>=6 && !commandSourceValid(buf_[2]) && !sourceValid(buf_[4])){
                     buf_.erase(buf_.begin());++parseErrors;continue;
                 }
                 break;

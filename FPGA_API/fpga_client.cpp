@@ -21,6 +21,7 @@ QString frameName(int src){
     if(src>=1&&src<=4)return QString("DAC%1").arg(src);
     if(src>=5&&src<=8)return QString("ADC%1").arg(src-4);
     if(src==9)return "HPU Core";
+    if(src==SNBL)return "Snowball";
     return "Unknown";
 }
 
@@ -463,6 +464,9 @@ Bytes FpgaClient::adcEnable(int adc,Byte pairMask,std::uint32_t period){
 }
 Bytes FpgaClient::adcReadStatus(int adc,AdcStatusField field){
     return impl_->send([&](Byte seq){return adcStatusCommand(seq,adc,field);},true,true);
+}
+Bytes FpgaClient::snowball(SnblOp op,std::uint32_t txid,const Bytes& args){
+    return impl_->send([&](Byte seq){return snblCommand(seq,op,txid,args);},true);
 }
 Bytes FpgaClient::hpuRead(Byte address){
     return impl_->send([&](Byte seq){return xu5::hpuRead(seq,address);},true);

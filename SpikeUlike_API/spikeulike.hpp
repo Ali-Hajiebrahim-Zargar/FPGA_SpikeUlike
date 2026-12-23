@@ -209,6 +209,12 @@ public:
     std::vector<HpuEvent> allEvents()const{return hpu_.all();}
     std::array<std::uint64_t,512> eventHistogram()const{return hpu_.histogram();}
     std::array<int,60> eventRates(double now)const{return hpu_.rates(now);}
+    Bytes snowball(SnblOp op,std::uint32_t txid,const Bytes& args={}){
+        const auto s=status();
+        if(!s.udp||s.phase!=ConnectionPhase::Connected)throw std::runtime_error("Wait for verified UDP connection");
+        return fpga_.snowball(op,txid,args);
+    }
+    SnblBatch drainSnowball(){return snbl_.drain();}
     void clearEvents(){hpu_.clear();}
     void clearEventHistory(){hpu_.clearHistory();}
     HpuHistoryInfo eventHistoryInfo()const{return hpu_.historyInfo();}
@@ -217,6 +223,7 @@ public:
 private:
     std::array<AdcCapture,4> adc_;
     HpuCapture hpu_;
+    SnblInbox snbl_;
     // Serialized with telemetry dispatch and explicit timebase resets.
     mutable std::mutex timestampMutex_;
     TimestampManager timestampManager_;

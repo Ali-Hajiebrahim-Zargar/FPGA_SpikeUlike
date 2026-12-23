@@ -1,4 +1,7 @@
 if(BUILD_TESTING)
+    add_executable(xu5_snbl_protocol_tests test_snbl_protocol.cpp)
+    target_link_libraries(xu5_snbl_protocol_tests PRIVATE xu5_protocol)
+    add_test(NAME snbl_protocol COMMAND xu5_snbl_protocol_tests)
     add_executable(xu5_dac_channel_selection_tests test_dac_channel_selection.cpp)
     target_include_directories(xu5_dac_channel_selection_tests PRIVATE "${SPIKEULIKE_GUI_DIR}/src")
     add_test(NAME dac_channel_selection COMMAND xu5_dac_channel_selection_tests)
